@@ -1,0 +1,3402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>张聃轩的奇妙冒险</title>
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --panel: rgba(0, 0, 0, 0.85);
+            --text: #e8e0d0;
+            --accent: #c8a86e;
+            --accent2: #7ec8e3;
+            --gold: #d4a574;
+            --heart: #e0556a;
+            --option-bg: rgba(200, 168, 110, 0.12);
+            --option-hover: rgba(200, 168, 110, 0.28);
+            --option-border: rgba(200, 168, 110, 0.35);
+            --font-main: 'Noto Serif SC', 'SimSun', 'STSong', 'Songti SC', serif;
+            --font-ui: 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            width: 100vw; height: 100vh; overflow: hidden;
+            background: #000;
+            font-family: var(--font-main);
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: default;
+        }
+
+        /* ============ GAME CANVAS ============ */
+        #game-container {
+            position: relative;
+            width: 100vw; height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        #bg-layer {
+            position: absolute; inset: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: opacity 1.2s ease;
+            z-index: 0;
+        }
+        #bg-layer.dim { filter: brightness(0.45); }
+        #bg-overlay {
+            position: absolute; inset: 0;
+            background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.7) 100%);
+            z-index: 1; pointer-events: none;
+        }
+
+        /* ============ MAIN MENU ============ */
+        #main-menu {
+            position: absolute; inset: 0; z-index: 10;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 0;
+        }
+        #main-menu.hidden { display: none; }
+
+        #menu-bg {
+            position: absolute; inset: 0; z-index: -1;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a0a1a 30%, #0a0a2a 60%, #0a0a0a 100%);
+        }
+        #menu-particles {
+            position: absolute; inset: 0; z-index: -1;
+        }
+
+        .menu-title {
+            font-size: 3.2rem; font-weight: 900;
+            letter-spacing: 0.2em; color: var(--accent);
+            text-shadow: 0 0 60px rgba(200,168,110,0.5), 0 0 120px rgba(200,168,110,0.2);
+            margin-bottom: 0.3em;
+            animation: titleGlow 3s ease-in-out infinite;
+            text-align: center;
+        }
+        @keyframes titleGlow {
+            0%, 100% { text-shadow: 0 0 60px rgba(200,168,110,0.5), 0 0 120px rgba(200,168,110,0.2); }
+            50% { text-shadow: 0 0 80px rgba(200,168,110,0.8), 0 0 180px rgba(200,168,110,0.4); }
+        }
+        .menu-subtitle {
+            font-size: 1.05rem; letter-spacing: 0.3em;
+            color: rgba(200,168,110,0.6); margin-bottom: 3.5em;
+            font-family: var(--font-ui);
+        }
+
+        .menu-btn {
+            width: 260px; padding: 16px 0;
+            margin: 6px 0;
+            font-size: 1.15rem; letter-spacing: 0.15em;
+            font-family: var(--font-ui);
+            color: var(--text);
+            background: transparent;
+            border: 1px solid rgba(200,168,110,0.3);
+            border-radius: 2px;
+            cursor: pointer;
+            transition: all 0.35s ease;
+            position: relative;
+            overflow: hidden;
+            text-align: center;
+        }
+        .menu-btn:hover {
+            background: rgba(200,168,110,0.12);
+            border-color: rgba(200,168,110,0.7);
+            color: #fff;
+            text-shadow: 0 0 20px rgba(200,168,110,0.4);
+            letter-spacing: 0.22em;
+        }
+        .menu-btn::after {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(200,168,110,0.08), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.6s ease;
+        }
+        .menu-btn:hover::after { transform: translateX(100%); }
+
+        .menu-btn.small {
+            width: 180px; padding: 10px 0; font-size: 0.9rem;
+            letter-spacing: 0.1em; margin-top: 2em;
+            border-color: rgba(200,168,110,0.18);
+        }
+
+        /* ============ GAME SCREEN ============ */
+        #game-screen {
+            position: absolute; inset: 0; z-index: 5;
+            display: none;
+        }
+        #game-screen.active { display: block; }
+
+        /* ============ CHARACTER PORTRAITS ============ */
+        #portrait-left, #portrait-right {
+            position: absolute;
+            bottom: calc(22vh + 3vh); /* above the text box */
+            z-index: 7;
+            pointer-events: none;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        #portrait-left {
+            left: 5vw;
+            transform: translateX(0);
+        }
+        #portrait-right {
+            right: 5vw;
+            transform: translateX(0);
+        }
+        #portrait-left img, #portrait-right img {
+            max-height: 55vh;
+            max-width: 28vw;
+            object-fit: contain;
+            object-position: bottom;
+            filter: drop-shadow(0 0 20px rgba(0,0,0,0.5));
+            transition: opacity 0.4s ease;
+        }
+        #portrait-left.hidden, #portrait-right.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #portrait-left:not(.hidden), #portrait-right:not(.hidden) {
+            opacity: 1;
+        }
+        /* portrait entrance animation */
+        #portrait-left.entering, #portrait-right.entering {
+            animation: portraitEnter 0.5s ease-out;
+        }
+        @keyframes portraitEnter {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* portrait exit */
+        #portrait-left.exiting, #portrait-right.exiting {
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        /* text area */
+        #text-box {
+            position: absolute;
+            left: 3vw; right: 3vw; bottom: 3vh;
+            min-height: 22vh;
+            background: var(--panel);
+            border: 1px solid rgba(200,168,110,0.25);
+            border-radius: 4px;
+            padding: 22px 30px 18px;
+            z-index: 6;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        #speaker-name {
+            position: absolute;
+            top: -18px; left: 28px;
+            background: #1a1218;
+            border: 1px solid rgba(200,168,110,0.35);
+            border-radius: 3px;
+            padding: 5px 22px;
+            font-size: 1rem; font-weight: 700;
+            letter-spacing: 0.1em;
+            color: var(--accent);
+            font-family: var(--font-ui);
+            min-width: 60px; text-align: center;
+        }
+        #dialogue-text {
+            font-size: 1.15rem; line-height: 1.85;
+            color: var(--text);
+            letter-spacing: 0.04em;
+            min-height: 3.7em;
+            overflow: hidden;
+        }
+        #dialogue-text .highlight {
+            color: var(--accent); font-weight: 700;
+        }
+        #click-indicator {
+            position: absolute;
+            right: 24px; bottom: 14px;
+            width: 20px; height: 20px;
+            border-right: 2px solid rgba(200,168,110,0.6);
+            border-bottom: 2px solid rgba(200,168,110,0.6);
+            transform: rotate(45deg);
+            animation: clickBounce 1s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes clickBounce {
+            0%, 100% { transform: rotate(45deg) translate(0,0); opacity: 0.5; }
+            50% { transform: rotate(45deg) translate(4px,4px); opacity: 1; }
+        }
+
+        /* choices */
+        #choices-container {
+            position: absolute;
+            left: 50%; top: 50%; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column;
+            gap: 10px; z-index: 7;
+            min-width: 400px;
+        }
+        #choices-container.hidden { display: none; }
+
+        .choice-btn {
+            padding: 14px 28px;
+            font-size: 1.05rem; letter-spacing: 0.06em;
+            font-family: var(--font-ui);
+            color: var(--text);
+            background: var(--option-bg);
+            border: 1px solid var(--option-border);
+            border-radius: 2px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .choice-btn:hover {
+            background: var(--option-hover);
+            border-color: rgba(200,168,110,0.7);
+            color: #fff;
+            transform: scale(1.02);
+            text-shadow: 0 0 12px rgba(200,168,110,0.3);
+        }
+
+        /* affection HUD */
+        #affection-hud {
+            position: absolute;
+            top: 18px; right: 22px;
+            display: flex; flex-direction: column;
+            gap: 6px; z-index: 8;
+            font-family: var(--font-ui); font-size: 0.85rem;
+        }
+        .aff-row {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(0,0,0,0.65);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 3px;
+            padding: 6px 14px;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: all 0.5s ease;
+        }
+        .aff-name { color: rgba(200,168,110,0.85); min-width: 50px; text-align: right; }
+        .aff-bar-bg {
+            width: 80px; height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px; overflow: hidden;
+        }
+        .aff-bar-fill {
+            height: 100%; width: 50%;
+            background: linear-gradient(90deg, #e0556a, #f08090);
+            border-radius: 3px; transition: width 0.6s ease;
+        }
+        .aff-val { color: rgba(255,255,255,0.6); min-width: 28px; font-size: 0.78rem; }
+
+        /* quick menu */
+        #quick-menu {
+            position: absolute;
+            top: 18px; left: 22px;
+            display: flex; gap: 10px; z-index: 8;
+        }
+        .quick-btn {
+            padding: 6px 14px;
+            font-size: 0.82rem; letter-spacing: 0.06em;
+            font-family: var(--font-ui);
+            color: rgba(255,255,255,0.55);
+            background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 2px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .quick-btn:hover {
+            color: #fff;
+            background: rgba(200,168,110,0.15);
+            border-color: rgba(200,168,110,0.4);
+        }
+        .quick-btn.voice-on {
+            color: #7ec8e3;
+            border-color: rgba(126,200,227,0.4);
+        }
+        .quick-btn.voice-on:hover {
+            color: #a0e0f0;
+            background: rgba(126,200,227,0.15);
+            border-color: rgba(126,200,227,0.6);
+        }
+
+        /* voice indicator */
+        #voice-indicator {
+            position: absolute;
+            left: 24px; bottom: 14px;
+            display: none; align-items: center; gap: 6px;
+            font-size: 0.75rem;
+            color: rgba(126,200,227,0.7);
+            font-family: var(--font-ui);
+        }
+        #voice-indicator.active { display: flex; }
+        .voice-wave { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+        .voice-wave span {
+            width: 2px; background: rgba(126,200,227,0.7);
+            border-radius: 1px;
+            animation: waveAnim 0.8s ease-in-out infinite;
+        }
+        .voice-wave span:nth-child(1) { height: 6px; animation-delay: 0s; }
+        .voice-wave span:nth-child(2) { height: 12px; animation-delay: 0.1s; }
+        .voice-wave span:nth-child(3) { height: 8px; animation-delay: 0.2s; }
+        .voice-wave span:nth-child(4) { height: 14px; animation-delay: 0.3s; }
+        .voice-wave span:nth-child(5) { height: 5px; animation-delay: 0.4s; }
+        @keyframes waveAnim {
+            0%, 100% { transform: scaleY(0.5); }
+            50% { transform: scaleY(1.2); }
+        }
+
+        /* voice settings in modal */
+        .voice-setting-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .voice-setting-row label { color: var(--text); font-size: 0.9rem; }
+        .voice-setting-row input[type="range"] { width: 120px; accent-color: #7ec8e3; }
+        .voice-setting-row .val { color: rgba(126,200,227,0.8); font-size: 0.8rem; min-width: 32px; text-align: right; }
+        .voice-setting-row select {
+            background: rgba(0,0,0,0.4); color: var(--text);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 2px; padding: 4px 8px; font-family: var(--font-ui);
+        }
+
+        /* modal overlay */
+        #modal-overlay {
+            position: absolute; inset: 0; z-index: 20;
+            background: rgba(0,0,0,0.75);
+            display: none;
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        #modal-overlay.active { display: flex; }
+
+        .modal {
+            background: #151018;
+            border: 1px solid rgba(200,168,110,0.3);
+            border-radius: 6px;
+            padding: 32px 28px;
+            min-width: 480px; max-width: 620px;
+            max-height: 75vh; overflow-y: auto;
+            font-family: var(--font-ui);
+        }
+        .modal h2 {
+            font-family: var(--font-main);
+            font-size: 1.5rem; letter-spacing: 0.12em;
+            color: var(--accent); text-align: center; margin-bottom: 1em;
+        }
+        .modal h3 {
+            font-size: 1rem; color: rgba(200,168,110,0.7);
+            letter-spacing: 0.06em; margin: 1.2em 0 0.6em;
+            border-bottom: 1px solid rgba(200,168,110,0.15);
+            padding-bottom: 4px;
+        }
+
+        .save-slot {
+            display: flex; align-items: center; gap: 14px;
+            padding: 12px 16px; margin: 4px 0;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 3px;
+            cursor: pointer; transition: all 0.25s ease;
+            background: rgba(0,0,0,0.2);
+        }
+        .save-slot:hover { background: rgba(200,168,110,0.08); border-color: rgba(200,168,110,0.25); }
+        .save-slot .slot-num {
+            font-size: 1.3rem; font-weight: 700;
+            color: var(--accent); min-width: 30px; text-align: center;
+        }
+        .save-slot .slot-info { flex: 1; }
+        .save-slot .slot-label { color: var(--text); font-size: 0.95rem; }
+        .save-slot .slot-time { color: rgba(255,255,255,0.35); font-size: 0.75rem; margin-top: 2px; }
+        .save-slot .slot-scene { color: rgba(200,168,110,0.5); font-size: 0.78rem; }
+        .save-actions { display: flex; gap: 8px; }
+        .save-actions button {
+            padding: 6px 14px; font-size: 0.78rem;
+            font-family: var(--font-ui); letter-spacing: 0.04em;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 2px; cursor: pointer;
+            color: var(--text); background: rgba(0,0,0,0.3);
+            transition: all 0.2s ease;
+        }
+        .save-actions button:hover { background: rgba(200,168,110,0.15); border-color: rgba(200,168,110,0.4); }
+        .save-actions button.danger:hover { background: rgba(200,60,60,0.2); border-color: rgba(200,60,60,0.5); }
+
+        .modal-close {
+            display: block; margin: 20px auto 0;
+            padding: 8px 32px; font-size: 0.9rem;
+            font-family: var(--font-ui); letter-spacing: 0.06em;
+            color: var(--text); background: transparent;
+            border: 1px solid rgba(200,168,110,0.3);
+            border-radius: 2px; cursor: pointer;
+            transition: all 0.25s ease;
+        }
+        .modal-close:hover { background: rgba(200,168,110,0.1); color: #fff; }
+
+        /* scrollbar */
+        .modal::-webkit-scrollbar { width: 4px; }
+        .modal::-webkit-scrollbar-track { background: transparent; }
+        .modal::-webkit-scrollbar-thumb { background: rgba(200,168,110,0.2); border-radius: 2px; }
+
+        /* transition */
+        .fade-out { opacity: 0; transition: opacity 0.6s ease; }
+        .fade-in { opacity: 1; transition: opacity 0.8s ease; }
+
+        /* typewriter */
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* ============ CG 动画全屏显示 ============ */
+        #cg-overlay {
+            position: absolute; inset: 0; z-index: 15;
+            background: #000;
+            display: none;
+            align-items: center; justify-content: center;
+            cursor: pointer;
+        }
+        #cg-overlay.active { display: flex; }
+        #cg-overlay img, #cg-overlay video {
+            width: 100vw; height: 100vh;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+        #cg-overlay img.shown, #cg-overlay video.shown { opacity: 1; }
+        #cg-hint {
+            position: absolute; bottom: 6vh; left: 50%; transform: translateX(-50%);
+            color: rgba(255,255,255,0.5); font-size: 0.9rem;
+            letter-spacing: 0.1em; font-family: var(--font-ui);
+            animation: clickBounce 1.2s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        /* ============ BATTLE UI ============ */
+        #battle-screen {
+            position: absolute; inset: 0; z-index: 12;
+            background: linear-gradient(180deg, rgba(5,5,20,0.95) 0%, rgba(10,5,20,0.95) 100%);
+            display: none; flex-direction: column;
+        }
+        #battle-screen.active { display: flex; }
+
+        .battle-top { display: flex; justify-content: space-between; padding: 20px 30px; }
+        .battle-enemy-area { display: flex; gap: 30px; justify-content: center; align-items: flex-end; min-height: 35vh; padding-top: 20px; }
+        .battle-enemy {
+            text-align: center; background: rgba(80,0,0,0.3);
+            border: 1px solid rgba(200,50,50,0.3); border-radius: 8px;
+            padding: 12px 20px; min-width: 120px;
+        }
+        .battle-enemy .name { color: #f06060; font-weight: 700; font-size: 1rem; }
+        .battle-enemy .hp-bar { width: 100px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; margin: 6px auto; overflow: hidden; }
+        .battle-enemy .hp-fill { height: 100%; background: linear-gradient(90deg, #c0392b, #e74c3c); transition: width 0.5s; }
+
+        .battle-party-area { display: flex; gap: 20px; justify-content: center; padding: 10px 30px; }
+        .battle-ally {
+            text-align: center; background: rgba(0,50,80,0.4);
+            border: 1px solid rgba(100,180,220,0.3); border-radius: 8px;
+            padding: 10px 18px; min-width: 110px;
+        }
+        .battle-ally .name { color: #7ec8e3; font-weight: 700; }
+        .battle-ally .hp-bar, .battle-ally .mp-bar { width: 80px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 3px auto; overflow: hidden; }
+        .battle-ally .hp-fill { height: 100%; background: linear-gradient(90deg, #27ae60, #2ecc71); }
+        .battle-ally .mp-fill { height: 100%; background: linear-gradient(90deg, #2980b9, #3498db); }
+        .battle-ally .stat-text { font-size: 0.7rem; color: rgba(255,255,255,0.5); }
+
+        .battle-actions {
+            display: flex; gap: 10px; justify-content: center; padding: 15px 30px;
+            flex-wrap: wrap;
+        }
+        .battle-btn {
+            padding: 12px 28px; font-size: 1rem; letter-spacing: 0.08em;
+            font-family: var(--font-ui); color: var(--text);
+            background: rgba(200,168,110,0.1); border: 1px solid rgba(200,168,110,0.3);
+            border-radius: 3px; cursor: pointer; transition: all 0.25s;
+        }
+        .battle-btn:hover { background: rgba(200,168,110,0.2); color: #fff; }
+        .battle-btn.danger { border-color: rgba(200,80,80,0.3); background: rgba(200,80,80,0.1); }
+        .battle-btn.danger:hover { background: rgba(200,80,80,0.2); }
+        .battle-log {
+            text-align: center; color: rgba(255,255,255,0.7); font-size: 0.9rem;
+            padding: 8px; min-height: 2em; font-family: var(--font-ui);
+        }
+        .battle-ally.acting { box-shadow: 0 0 15px rgba(126,200,227,0.5); }
+        .battle-enemy.acting { box-shadow: 0 0 15px rgba(240,96,96,0.5); }
+        .battle-ally.dead, .battle-enemy.dead { opacity: 0.4; }
+        .battle-skill-list { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 5px 30px; }
+        .battle-skill-btn {
+            padding: 8px 16px; font-size: 0.85rem; font-family: var(--font-ui);
+            color: var(--text); background: rgba(100,150,220,0.15);
+            border: 1px solid rgba(100,150,220,0.3); border-radius: 3px; cursor: pointer;
+        }
+        .battle-skill-btn:hover { background: rgba(100,150,220,0.3); }
+        .battle-skill-btn.no-mp { opacity: 0.4; pointer-events: none; }
+
+        .battle-portrait { position: absolute; bottom: 0; z-index: 13; pointer-events: none; }
+        .battle-portrait-left { left: 3vw; }
+        .battle-portrait-right { right: 3vw; }
+        .battle-portrait img { max-height: 65vh; max-width: 25vw; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 30px rgba(0,0,0,0.7)); }
+        .battle-portrait-right img { transform: scaleX(-1); }
+
+        /* responsive */
+        /* ============ MOBILE ============ */
+        @media (max-width: 768px) {
+            body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+            .menu-title { font-size: 1.6rem; letter-spacing: 0.1em; }
+            .menu-subtitle { font-size: 0.75rem; margin-bottom: 2em; }
+            .menu-btn { width: 70vw; font-size: 1rem; padding: 14px 0; }
+
+            #text-box { left: 1.5vw; right: 1.5vw; bottom: 1.5vh; padding: 14px 16px 12px; min-height: 26vh; }
+            #speaker-name { top: -15px; left: 16px; padding: 4px 16px; font-size: 0.85rem; }
+            #dialogue-text { font-size: 0.95rem; line-height: 1.7; }
+            #choices-container { min-width: 85vw; gap: 8px; }
+            .choice-btn { padding: 12px 18px; font-size: 0.9rem; }
+            .modal { min-width: 92vw; max-width: 95vw; padding: 16px; max-height: 80vh; }
+
+            /* portraits on mobile */
+            #portrait-left img, #portrait-right img { max-height: 35vh; max-width: 32vw; }
+            #portrait-left { left: 1vw; }
+            #portrait-right { right: 1vw; }
+
+            /* affection HUD */
+            #affection-hud { top: 8px; right: 6px; font-size: 0.7rem; gap: 3px; }
+            .aff-row { padding: 4px 8px; gap: 4px; }
+            .aff-name { min-width: 36px; font-size: 0.7rem; }
+            .aff-bar-bg { width: 50px; height: 4px; }
+            .aff-val { font-size: 0.65rem; min-width: 20px; }
+
+            /* quick menu */
+            #quick-menu { top: 8px; left: 6px; gap: 4px; }
+            .quick-btn { padding: 4px 8px; font-size: 0.7rem; }
+
+            /* CG */
+            #cg-overlay img, #cg-overlay video { width: 100vw; height: auto; max-height: 100vh; }
+            #cg-hint { bottom: 4vh; font-size: 0.75rem; }
+
+            /* Battle */
+            .battle-enemy-area { padding-top: 8vh; gap: 15px; min-height: 20vh; }
+            .battle-enemy { padding: 8px 12px; min-width: 80px; }
+            .battle-enemy .name { font-size: 0.8rem; }
+            .battle-enemy .hp-bar { width: 60px; height: 6px; }
+            .battle-party-area { gap: 8px; padding: 5px 10px; }
+            .battle-ally { padding: 6px 10px; min-width: 70px; }
+            .battle-ally .name { font-size: 0.75rem; }
+            .battle-ally .hp-bar, .battle-ally .mp-bar { width: 50px; height: 4px; }
+            .battle-btn { padding: 10px 16px; font-size: 0.85rem; }
+            .battle-skill-btn { padding: 6px 10px; font-size: 0.75rem; }
+            .battle-portrait img { max-height: 30vh; max-width: 28vw; }
+            .battle-portrait-left { left: 1vw; }
+            .battle-portrait-right { right: 1vw; }
+            .battle-log { font-size: 0.75rem; }
+
+            /* voice indicator */
+            #voice-indicator { left: 12px; bottom: 8px; font-size: 0.65rem; }
+
+            /* save slots */
+            .save-slot { padding: 8px 10px; gap: 8px; }
+            .save-slot .slot-num { font-size: 1rem; min-width: 20px; }
+            .save-slot .slot-label { font-size: 0.8rem; }
+            .save-actions button { padding: 4px 8px; font-size: 0.7rem; }
+        }
+
+        /* small phones */
+        @media (max-width: 400px) {
+            .menu-title { font-size: 1.3rem; }
+            .menu-btn { width: 80vw; font-size: 0.9rem; padding: 12px 0; }
+            #dialogue-text { font-size: 0.85rem; }
+            .battle-enemy { padding: 6px 8px; min-width: 60px; }
+            .battle-ally { padding: 4px 6px; min-width: 55px; }
+            .battle-btn { padding: 8px 12px; font-size: 0.78rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+
+    <!-- Background Layer -->
+    <div id="bg-layer"></div>
+    <div id="bg-overlay"></div>
+
+    <!-- ====== MAIN MENU ====== -->
+    <div id="main-menu">
+        <div id="menu-bg"></div>
+        <canvas id="menu-particles"></canvas>
+        <div class="menu-title">张聃轩的奇妙冒险</div>
+        <div class="menu-subtitle">～ Z H A N G · D A N X U A N ～</div>
+        <button class="menu-btn" onclick="startNewGame()">新 游 戏</button>
+        <button class="menu-btn" onclick="continueGame()">继 续 游 戏</button>
+        <button class="menu-btn" onclick="openSaveLoad('load')">读 取 存 档</button>
+        <button class="menu-btn small" onclick="openSaveLoad('save')">存 档 管 理</button>
+    </div>
+
+    <!-- ====== GAME SCREEN ====== -->
+    <div id="game-screen">
+        <audio id="bgm-audio" loop></audio>
+        <div id="portrait-left" class="hidden"><img src="" alt=""></div>
+        <div id="portrait-right" class="hidden"><img src="" alt=""></div>
+        <div id="cg-overlay"><img src="" alt=""><video src=""></video><div id="cg-hint">◈ 点击继续 ◈</div></div>
+        <div id="battle-screen">
+            <div class="battle-portrait battle-portrait-left" id="btl-portrait-left"><img src="" alt=""></div>
+            <div class="battle-portrait battle-portrait-right" id="btl-portrait-right"><img src="" alt=""></div>
+            <div class="battle-enemy-area" id="battle-enemies"></div>
+            <div class="battle-party-area" id="battle-party"></div>
+            <div class="battle-log" id="battle-log"></div>
+            <div class="battle-actions" id="battle-actions"></div>
+            <div class="battle-skill-list" id="battle-skills" style="display:none"></div>
+        </div>
+        <div id="text-box">
+            <div id="speaker-name"></div>
+            <div id="dialogue-text"></div>
+            <div id="click-indicator"></div>
+        </div>
+        <div id="choices-container" class="hidden"></div>
+        <div id="affection-hud"></div>
+        <div id="quick-menu">
+            <button class="quick-btn voice-on" id="voice-toggle-btn" onclick="toggleVoice()">🔊 语音</button>
+            <button class="quick-btn voice-on" id="bgm-toggle-btn" onclick="toggleBGM()">🎵 BGM</button>
+            <button class="quick-btn" onclick="openVoiceSettings()">🎛 声线</button>
+            <button class="quick-btn" onclick="openSaveLoad('save')">💾 存档</button>
+            <button class="quick-btn" onclick="openSaveLoad('load')">📂 读档</button>
+            <button class="quick-btn" onclick="backToMenu()">🏠 菜单</button>
+        </div>
+        <div id="voice-indicator">
+            <div class="voice-wave"><span></span><span></span><span></span><span></span><span></span></div>
+            <span id="voice-char-name"></span>
+        </div>
+    </div>
+
+    <!-- ====== MODAL ====== -->
+    <div id="modal-overlay">
+        <div class="modal" id="modal-content"></div>
+    </div>
+
+</div>
+
+<script>
+// ============================================================
+// GALGAME ENGINE - 张聃轩的奇妙冒险
+// ============================================================
+
+// --- CONFIG ---
+const BG_PATH = 'bg/';
+const BG_FALLBACK = {
+    'classroom': 'linear-gradient(135deg, #2a1a0a 0%, #3a2a18 40%, #4a3520 100%)',
+    'corridor': 'linear-gradient(135deg, #1a1a20 0%, #2a2a35 50%, #353545 100%)',
+    'rooftop': 'linear-gradient(180deg, #1a0a20 0%, #3a2040 40%, #6a3050 80%, #8a5050 100%)',
+    'office': 'linear-gradient(135deg, #1a0f0a 0%, #2a1a10 50%, #3a2515 100%)',
+    'underground': 'linear-gradient(135deg, #050510 0%, #0a0a18 50%, #101020 100%)',
+    'infirmary': 'linear-gradient(135deg, #f5f0e8 0%, #e8e0d0 50%, #d5cdb8 100%)',
+    'library': 'linear-gradient(135deg, #0a0808 0%, #1a1018 30%, #2a1820 60%, #1a0f15 100%)',
+    'sky_vortex': 'linear-gradient(180deg, #1a0a30 0%, #3a2060 30%, #6a4090 60%, #2a1050 100%)',
+    'city_view': 'linear-gradient(180deg, #1a1a2e 0%, #2a2a40 40%, #3a3040 70%, #1a1825 100%)',
+    'academy_gate': 'linear-gradient(180deg, #e8dcc8 0%, #d4c8a0 30%, #8ab4d8 60%, #4a80b0 100%)',
+    'dormitory': 'linear-gradient(135deg, #2a1a10 0%, #3a2a18 50%, #4a3520 100%)',
+    'training_ground': 'linear-gradient(180deg, #c8b898 0%, #b8a878 40%, #a89868 100%)',
+    'arena': 'linear-gradient(180deg, #2a2030 0%, #3a3040 40%, #4a4050 70%, #2a2030 100%)',
+    'title': 'linear-gradient(135deg, #0a0a1a 0%, #1a0a1a 30%, #0a0a2a 60%, #0a0a0a 100%)',
+};
+
+// --- STATE ---
+const state = {
+    sceneId: '',
+    dialogueIndex: 0,
+    currentDialogue: null,
+    affection: { '聿景鹭': 20, '高梦抒': 15, '郭梓成': 20, '任家熠': 0 },
+    flags: {},
+    isTyping: false,
+    typewriterTimer: null,
+    typewriterResolve: null,
+    inGame: false,
+};
+
+// --- VOICE ENGINE ---
+const VOICE_PATH = 'voice/';
+const VOICE_SETTINGS_KEY = 'galgame_zdx_voice_settings';
+
+// Default voice settings - loaded from localStorage or defaults
+let voiceSettings = {
+    enabled: true,
+    globalVolume: 0.85,
+    globalRate: 1.0,
+};
+
+// Character voice profiles: pitch(0-2), rate(0.5-2), emotion
+const voiceProfiles = {
+    '张聃轩':  { voice: 'Yunxi',    pitch: 0.92, rate: 1.02, desc: '云希·少年音' },
+    '聿景鹭':  { voice: 'Xiaoxiao', pitch: 1.22, rate: 1.05, desc: '晓晓·清冷少女' },
+    '高梦抒':  { voice: 'Xiaoxiao', pitch: 0.88, rate: 0.88, desc: '晓晓·低沉冷静' },
+    '郭梓成':  { voice: 'Xiaoyi',   pitch: 1.32, rate: 1.12, desc: '晓伊·元气活泼' },
+    '任家熠':  { voice: 'Xiaoxiao', pitch: 1.08, rate: 0.85, desc: '晓晓·典雅古风' },
+    '秦破军':  { voice: 'Yunjian',  pitch: 0.55, rate: 0.85, desc: '云健·苍老威严' },
+    '陈浩':    { voice: 'Yunxi',    pitch: 0.98, rate: 1.08, desc: '云希·阳光少年' },
+    '数学老师': { voice: 'Yunjian',  pitch: 0.72, rate: 0.95, desc: '云健·中年教师' },
+    '暗影议员A':{ voice: 'Yunjian',  pitch: 0.62, rate: 0.92, desc: '云健·阴沉' },
+    '暗影议员B':{ voice: 'Yunjian',  pitch: 0.65, rate: 0.90, desc: '云健·低沉' },
+    '暗影议员C':{ voice: 'Yunjian',  pitch: 0.60, rate: 0.95, desc: '云健·冷漠' },
+    '暗影议长': { voice: 'Yunjian',  pitch: 0.45, rate: 0.80, desc: '云健·深沉老者' },
+    '同学们':  { voice: 'Xiaoyi',    pitch: 1.10, rate: 1.05, desc: '晓伊·多人' },
+    '？？？':   { voice: 'Yunjian',  pitch: 0.50, rate: 0.88, desc: '云健·神秘' },
+    '旁白':    { voice: 'Yunyang',  pitch: 1.02, rate: 0.92, desc: '云扬·叙述' },
+    '_default': { voice: 'Yunxi',   pitch: 1.0, rate: 1.0, desc: '默认' },
+};
+
+// Load voice settings
+function loadVoiceSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(VOICE_SETTINGS_KEY));
+        if (saved) voiceSettings = { ...voiceSettings, ...saved };
+    } catch {}
+}
+loadVoiceSettings();
+
+function saveVoiceSettings() {
+    localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(voiceSettings));
+}
+
+// Get voice profile for a speaker
+function getVoiceProfile(speaker) {
+    return voiceProfiles[speaker] || voiceProfiles['_default'];
+}
+
+// Try to find best Chinese voice available on system
+// Win11 自带微软神经网络语音（与 Edge TTS 同源）：Xiaoxiao, Yunxi, Yunjian, Xiaoyi, Yunyang
+function findBestVoice(speaker) {
+    if (!window.speechSynthesis) return null;
+    let voices = speechSynthesis.getVoices();
+    if (voices.length === 0) return null;
+
+    const profile = getVoiceProfile(speaker);
+    const targetVoice = profile.voice;
+
+    // 1. 精确匹配微软神经网络语音名 (Microsoft {name} Online Natural)
+    let v = voices.find(v => v.name.includes(targetVoice));
+    if (v) return v;
+
+    // 2. 任意中文神经网络语音
+    v = voices.find(v => v.lang.startsWith('zh-CN') && v.name.includes('Natural'));
+    if (v) return v;
+
+    // 3. 任意中文语音
+    v = voices.find(v => v.lang.startsWith('zh'));
+    if (v) return v;
+
+    // 4. 回退
+    return voices[0];
+}
+
+// 情感检测 → 动态微调音高/语速
+function emotionMod(speaker, text) {
+    const t = text;
+    if (/混蛋|可恶|该死|杀|毁掉|不惜代价/.test(t)) return { p: 1.08, r: 1.12 };
+    if (/！！！|啊啊啊/.test(t)) return { p: 1.06, r: 1.10 };
+    if (/怎么可能|？！/.test(t)) return { p: 1.05, r: 1.08 };
+    if (/危险|小心|快跑|快走|快出去/.test(t)) return { p: 1.03, r: 1.10 };
+    if (/好吵|好痛|控制不住|醒醒/.test(t)) return { p: 0.93, r: 0.92 };
+    if (/^……|……$/.test(t) && t.length < 15) return { p: 0.90, r: 0.85 };
+    if (/哈哈|太好了|厉害|有趣|终于|等到了/.test(t)) return { p: 1.06, r: 1.10 };
+    if (/欢迎|加入|找到|千年/.test(t) && speaker === '任家熠') return { p: 1.02, r: 0.90 };
+    if (speaker === '高梦抒' || speaker === '暗影议长') return { p: 0.95, r: 0.93 };
+    return { p: 1.0, r: 1.0 };
+}
+
+// Speech synthesis queue
+let speechQueue = [];
+let isSpeaking = false;
+let currentUtterance = null;
+
+let currentAudio = null; // pre-generated MP3 audio element
+
+function stopSpeech() {
+    if (currentUtterance) {
+        speechSynthesis.cancel();
+        currentUtterance = null;
+    }
+    if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.src = '';
+        currentAudio = null;
+    }
+    updateVoiceIndicator(false);
+}
+
+function updateVoiceIndicator(active, speaker = '') {
+    const indicator = document.getElementById('voice-indicator');
+    const charName = document.getElementById('voice-char-name');
+    if (!indicator || !charName) return;
+    if (active && voiceSettings.enabled) {
+        indicator.classList.add('active');
+        charName.textContent = speaker;
+    } else {
+        indicator.classList.remove('active');
+    }
+}
+
+function updateVoiceToggleButton() {
+    const btn = document.getElementById('voice-toggle-btn');
+    if (!btn) return;
+    if (voiceSettings.enabled) {
+        btn.classList.add('voice-on');
+        btn.textContent = '🔊 语音';
+    } else {
+        btn.classList.remove('voice-on');
+        btn.textContent = '🔇 静音';
+    }
+}
+
+function toggleVoice() {
+    voiceSettings.enabled = !voiceSettings.enabled;
+    saveVoiceSettings();
+    updateVoiceToggleButton();
+    if (!voiceSettings.enabled) {
+        stopSpeech();
+    }
+    // If enabled and currently showing a dialogue, replay
+    if (voiceSettings.enabled && state.currentDialogue && !state.isTyping) {
+        // don't replay, just enable for next
+    }
+}
+
+// ====== BGM 背景音乐系统 ======
+let bgmEnabled = true;
+let bgmVolume = 0.4;
+let currentBGM = '';
+const bgmAudio = document.getElementById('bgm-audio');
+bgmAudio.volume = bgmVolume;
+
+// 场景 → BGM 映射
+const bgmMap = {
+    'classroom':   'bgm_daily',
+    'corridor':    'bgm_daily',
+    'rooftop':     'bgm_tension',
+    'office':      'bgm_daily',
+    'underground': 'bgm_mystery',
+    'infirmary':   'bgm_warm',
+    'library':     'bgm_ancient',
+    'sky_vortex':  'bgm_awakening',
+    'city_view':      'bgm_ending',
+    'academy_gate':   'bgm_daily',
+    'dormitory':      'bgm_daily',
+    'training_ground':'bgm_daily',
+    'arena':          'bgm_tension',
+    'title':          'bgm_menu',
+};
+
+function playBGM(sceneId) {
+    const track = bgmMap[sceneId];
+    if (!track) return;
+    if (track === currentBGM) return;
+    if (!bgmEnabled) { currentBGM = track; return; }
+
+    currentBGM = track;
+    const src = `bgm/${track}.mp3`;
+
+    // crossfade: fade out current, then play new
+    const fadeOut = () => {
+        if (bgmAudio.volume > 0.01) {
+            bgmAudio.volume = Math.max(0, bgmAudio.volume - 0.05);
+            setTimeout(fadeOut, 50);
+        } else {
+            bgmAudio.src = src;
+            bgmAudio.play().then(() => {
+                fadeIn();
+            }).catch(() => {});
+        }
+    };
+    const fadeIn = () => {
+        const target = bgmVolume;
+        if (bgmAudio.volume < target - 0.01) {
+            bgmAudio.volume = Math.min(target, bgmAudio.volume + 0.05);
+            setTimeout(fadeIn, 50);
+        }
+    };
+
+    if (bgmAudio.src && !bgmAudio.paused) {
+        fadeOut();
+    } else {
+        bgmAudio.src = src;
+        bgmAudio.volume = 0;
+        bgmAudio.play().then(() => fadeIn()).catch(() => {});
+    }
+}
+
+function toggleBGM() {
+    bgmEnabled = !bgmEnabled;
+    const btn = document.getElementById('bgm-toggle-btn');
+    if (!btn) return;
+    if (bgmEnabled) {
+        btn.classList.add('voice-on');
+        btn.textContent = '🎵 BGM';
+        // resume current track
+        if (currentBGM && bgmAudio.paused) {
+            bgmAudio.src = `bgm/${currentBGM}.mp3`;
+            bgmAudio.volume = bgmVolume;
+            bgmAudio.play().catch(() => {});
+        }
+    } else {
+        btn.classList.remove('voice-on');
+        btn.textContent = '🔇 BGM';
+        bgmAudio.pause();
+    }
+}
+
+function stopBGM() {
+    bgmAudio.pause();
+    bgmAudio.src = '';
+    currentBGM = '';
+}
+
+// hook into setBackground to auto-switch BGM
+const _origSetBg = setBackground;
+setBackground = function(sceneId, immediate) {
+    _origSetBg(sceneId, immediate);
+    playBGM(sceneId);
+};
+
+// Check if pre-generated audio file exists
+// 命名规则: voice/{audioId}.mp3（简单编号）
+function getPreGenAudioPath(dialogue) {
+    if (dialogue.audioId) {
+        return `${VOICE_PATH}${dialogue.audioId}.mp3`;
+    }
+    return null;
+}
+
+// Try to play pre-generated audio file
+async function tryPlayPreGenAudio(dialogue) {
+    const path = getPreGenAudioPath(dialogue);
+    if (!path) return false;
+
+    return new Promise((resolve) => {
+        const audio = new Audio();
+        currentAudio = audio;
+        audio.src = path;
+        audio.volume = voiceSettings.globalVolume;
+        audio.preload = 'auto';
+
+        let resolved = false;
+        audio.oncanplaythrough = () => {
+            if (resolved) return;
+            resolved = true;
+            audio.play().then(() => {
+                updateVoiceIndicator(true, dialogue.speaker || '');
+                audio.onended = () => {
+                    updateVoiceIndicator(false);
+                    if (currentAudio === audio) currentAudio = null;
+                    resolve(true);
+                };
+                audio.onerror = () => {
+                    updateVoiceIndicator(false);
+                    if (currentAudio === audio) currentAudio = null;
+                    resolve(true);
+                };
+            }).catch(() => resolve(false));
+        };
+        audio.onerror = () => {
+            if (resolved) return;
+            resolved = true;
+            if (currentAudio === audio) currentAudio = null;
+            resolve(false);
+        };
+        setTimeout(() => {
+            if (!resolved) {
+                resolved = true;
+                if (currentAudio === audio) currentAudio = null;
+                audio.src = '';
+                resolve(false);
+            }
+        }, 1200);
+    });
+}
+
+// Play dialogue via Web Speech API
+function speakWithTTS(dialogue) {
+    return new Promise((resolve) => {
+        if (!window.speechSynthesis) {
+            resolve();
+            return;
+        }
+
+        stopSpeech();
+
+        const profile = getVoiceProfile(dialogue.speaker);
+        const emo = emotionMod(dialogue.speaker, dialogue.text);
+        const cleanText = dialogue.text.replace(/[（(].*?[）)]/g, '');
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.lang = 'zh-CN';
+        utterance.pitch = profile.pitch * emo.p;
+        utterance.rate = profile.rate * emo.r * voiceSettings.globalRate;
+        utterance.volume = voiceSettings.globalVolume;
+
+        // Try to find best voice
+        const voices = speechSynthesis.getVoices();
+        if (voices.length > 0) {
+            const bestVoice = findBestVoice(dialogue.speaker);
+            if (bestVoice) utterance.voice = bestVoice;
+        }
+
+        currentUtterance = utterance;
+        updateVoiceIndicator(true, dialogue.speaker || '');
+
+        utterance.onend = () => {
+            currentUtterance = null;
+            updateVoiceIndicator(false);
+            resolve();
+        };
+        utterance.onerror = (e) => {
+            currentUtterance = null;
+            updateVoiceIndicator(false);
+            // "interrupted" is normal when user clicks to skip
+            if (e.error === 'interrupted') {
+                resolve();
+            } else {
+                resolve();
+            }
+        };
+
+        speechSynthesis.speak(utterance);
+    });
+}
+
+// Main speak function: try pre-gen audio first, fall back to TTS
+// 旁白不配音
+async function speakDialogue(dialogue) {
+    if (!voiceSettings.enabled) return;
+    if (dialogue.speaker === '旁白') return;
+
+    // Try pre-generated audio first
+    const played = await tryPlayPreGenAudio(dialogue);
+    if (played) return; // pre-gen audio played successfully
+
+    // Fall back to Web Speech API
+    await speakWithTTS(dialogue);
+}
+
+// Voice settings modal
+function openVoiceSettings() {
+    let html = `<h2>🎛 角色声线设置</h2>`;
+
+    html += `<h3>全局设置</h3>
+    <div class="voice-setting-row">
+        <label>全局音量</label>
+        <input type="range" min="0" max="100" value="${Math.round(voiceSettings.globalVolume * 100)}" oninput="this.nextElementSibling.textContent=this.value+'%'; voiceSettings.globalVolume=parseInt(this.value)/100; saveVoiceSettings();">
+        <span class="val">${Math.round(voiceSettings.globalVolume * 100)}%</span>
+    </div>
+    <div class="voice-setting-row">
+        <label>全局语速</label>
+        <input type="range" min="50" max="150" value="${Math.round(voiceSettings.globalRate * 100)}" oninput="this.nextElementSibling.textContent=this.value+'%'; voiceSettings.globalRate=parseInt(this.value)/100; saveVoiceSettings();">
+        <span class="val">${Math.round(voiceSettings.globalRate * 100)}%</span>
+    </div>`;
+
+    html += `<h3>角色声线配置</h3>
+    <div style="font-size:0.75rem; color:rgba(255,255,255,0.4); margin-bottom:8px;">（点击角色名试听）</div>`;
+
+    for (const [name, profile] of Object.entries(voiceProfiles)) {
+        if (name === '_default') continue;
+        html += `<div class="voice-setting-row">
+            <label style="min-width:70px;">${name}</label>
+            <span style="font-size:0.75rem; color:rgba(255,255,255,0.4); min-width:80px;">${profile.desc}</span>
+            <span style="font-size:0.7rem; color:rgba(255,255,255,0.3);">音高:${profile.pitch.toFixed(2)}</span>
+            <span style="font-size:0.7rem; color:rgba(255,255,255,0.3);">语速:${profile.rate.toFixed(2)}</span>
+            <button onclick="testVoice('${name}')" style="padding:3px 10px; font-size:0.7rem; cursor:pointer; background:rgba(126,200,227,0.1); border:1px solid rgba(126,200,227,0.3); color:var(--text); border-radius:2px;">🔊 试听</button>
+        </div>`;
+    }
+
+    html += `<button class="modal-close" onclick="closeModal()">关 闭</button>`;
+    modalContent.innerHTML = html;
+    modalOverlay.classList.add('active');
+}
+
+function testVoice(name) {
+    if (!voiceSettings.enabled) {
+        alert('请先开启语音。');
+        return;
+    }
+    stopSpeech();
+    const profile = voiceProfiles[name] || voiceProfiles['_default'];
+    const testTexts = {
+        '张聃轩': '我是张聃轩。SSS级空间异能者。',
+        '聿景鹭': '张聃轩！你给我醒醒！',
+        '高梦抒': '目标确认……评级，SSS。',
+        '郭梓成': '哈哈，我是郭梓成，S级光系异能者！',
+        '任家熠': '千年之约，今日终至。虚空之主，你可还记得？',
+        '秦破军': '空间系SSS，代号虚空之主。星辰学院欢迎你。',
+        '旁白': '天京市第一中学，下午第三节课。',
+    };
+    const text = testTexts[name] || `你好，我是${name}。这是一段语音测试。`;
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'zh-CN';
+    utterance.pitch = profile.pitch;
+    utterance.rate = profile.rate * voiceSettings.globalRate;
+    utterance.volume = voiceSettings.globalVolume;
+
+    const voices = speechSynthesis.getVoices();
+    if (voices.length > 0) {
+        const bestVoice = findBestVoice(name);
+        if (bestVoice) utterance.voice = bestVoice;
+    }
+
+    speechSynthesis.speak(utterance);
+}
+
+// --- SAVE SYSTEM ---
+const SAVE_KEY = 'galgame_zdx_saves';
+const MAX_SLOTS = 10;
+
+function getSaves() {
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || []; }
+    catch { return []; }
+}
+function setSaves(arr) { localStorage.setItem(SAVE_KEY, JSON.stringify(arr)); }
+
+function createSave(sceneId, dialogueIndex, sceneTitle) {
+    return {
+        timestamp: Date.now(),
+        dateStr: new Date().toLocaleString('zh-CN'),
+        sceneId, dialogueIndex,
+        sceneTitle: sceneTitle || sceneId,
+        affection: JSON.parse(JSON.stringify(state.affection)),
+        flags: JSON.parse(JSON.stringify(state.flags)),
+    };
+}
+
+function deleteSave(index) {
+    const saves = getSaves();
+    saves.splice(index, 1);
+    setSaves(saves);
+}
+
+// --- DOM ---
+const $ = (sel) => document.querySelector(sel);
+const bgLayer = $('#bg-layer');
+const gameScreen = $('#game-screen');
+const mainMenu = $('#main-menu');
+const speakerName = $('#speaker-name');
+const dialogueText = $('#dialogue-text');
+const clickIndicator = $('#click-indicator');
+const choicesContainer = $('#choices-container');
+const affectionHud = $('#affection-hud');
+const modalOverlay = $('#modal-overlay');
+const modalContent = $('#modal-content');
+const portraitLeft = $('#portrait-left');
+const portraitRight = $('#portrait-right');
+
+// --- BACKGROUND ---
+function setBackground(sceneId, immediate = false) {
+    const url = BG_PATH + sceneId + '.jpg';
+    const fallback = BG_FALLBACK[sceneId] || BG_FALLBACK['classroom'];
+
+    if (immediate) {
+        bgLayer.style.transition = 'none';
+    } else {
+        bgLayer.style.transition = 'opacity 1.2s ease';
+    }
+
+    bgLayer.style.opacity = '0';
+
+    setTimeout(() => {
+        bgLayer.style.backgroundImage = `url(${url}), ${fallback}`;
+        bgLayer.style.backgroundSize = 'cover';
+        bgLayer.style.backgroundPosition = 'center';
+        bgLayer.style.opacity = '1';
+    }, immediate ? 0 : 400);
+}
+
+// --- PORTRAIT SYSTEM ---
+const PORTRAIT_PATH = 'portraits/';
+const PORTRAIT_FALLBACK = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="600" viewBox="0 0 300 600">' +
+    '<rect width="300" height="600" fill="rgba(0,0,0,0)"/>' +
+    '<circle cx="150" cy="150" r="60" fill="rgba(200,168,110,0.15)" stroke="rgba(200,168,110,0.3)" stroke-width="2"/>' +
+    '<rect x="80" y="230" width="140" height="200" rx="20" fill="rgba(200,168,110,0.08)" stroke="rgba(200,168,110,0.2)" stroke-width="1"/>' +
+    '</svg>'
+);
+
+// Portrait registry: which characters have portraits, and what side
+const portraitRegistry = {
+    '张聃轩': { side: 'right' },
+    '聿景鹭': { side: 'left' },
+    '高梦抒': { side: 'left' },
+    '郭梓成': { side: 'left' },
+    '任家熠': { side: 'left' },
+    '秦破军': { side: 'left' },
+    '陈浩':   { side: 'left' },
+    '数学老师': { side: 'left' },
+};
+
+function getPortraitSrc(speaker) {
+    if (!portraitRegistry[speaker]) return null;
+    return `${PORTRAIT_PATH}${speaker}.png`;
+}
+
+function showPortrait(speaker) {
+    const reg = portraitRegistry[speaker];
+    if (!reg) { hideBothPortraits(); return; }
+
+    const src = getPortraitSrc(speaker);
+    const container = reg.side === 'right' ? portraitRight : portraitLeft;
+    const otherContainer = reg.side === 'right' ? portraitLeft : portraitRight;
+
+    // Hide the other side
+    if (otherContainer && !otherContainer.classList.contains('hidden')) {
+        otherContainer.classList.add('exiting');
+        setTimeout(() => {
+            otherContainer.classList.add('hidden');
+            otherContainer.classList.remove('exiting');
+        }, 350);
+    }
+
+    // Show on correct side
+    const img = container.querySelector('img');
+    if (img) {
+        img.src = src;
+        img.onerror = function() {
+            this.src = PORTRAIT_FALLBACK;
+            this.style.opacity = '0.3';
+        };
+        img.onload = function() {
+            this.style.opacity = '1';
+        };
+    }
+
+    if (container.classList.contains('hidden')) {
+        container.classList.remove('hidden');
+        container.classList.add('entering');
+        setTimeout(() => container.classList.remove('entering'), 500);
+    }
+}
+
+function hideBothPortraits() {
+    [portraitLeft, portraitRight].forEach(c => {
+        if (!c.classList.contains('hidden')) {
+            c.classList.add('exiting');
+            setTimeout(() => {
+                c.classList.add('hidden');
+                c.classList.remove('exiting');
+            }, 350);
+        }
+    });
+}
+
+// --- CG SYSTEM ---
+const CG_PATH = 'cg/';
+const cgOverlay = document.getElementById('cg-overlay');
+const cgImg = cgOverlay.querySelector('img');
+const cgVid = cgOverlay.querySelector('video');
+const cgHint = document.getElementById('cg-hint');
+let cgResolve = null;
+let cgIsVideo = false;
+
+function showCG(cgName) {
+    return new Promise(resolve => {
+        cgResolve = resolve;
+        cgIsVideo = false;
+
+        // hide both first
+        cgImg.classList.remove('shown');
+        cgImg.style.display = 'none';
+        cgVid.classList.remove('shown');
+        cgVid.style.display = 'none';
+        cgVid.pause();
+        cgVid.src = '';
+
+        cgOverlay.classList.add('active');
+        cgHint.style.display = 'block';
+        clickIndicator.style.display = 'none';
+        updateVoiceIndicator(false);
+
+        // Try video first, then image
+        const videoPath = CG_PATH + cgName + '.mp4';
+        tryLoadVideo(videoPath, () => {
+            // video ok
+        }, () => {
+            // video failed, try image
+            const imgPath = CG_PATH + cgName + '.png';
+            tryLoadImage(imgPath);
+        });
+    });
+}
+
+function tryLoadVideo(path, onOk, onFail) {
+    cgVid.src = path;
+    cgVid.load();
+    let resolved = false;
+
+    cgVid.oncanplay = () => {
+        if (resolved) return; resolved = true;
+        cgIsVideo = true;
+        cgVid.style.display = '';
+        cgVid.play().then(() => {
+            requestAnimationFrame(() => cgVid.classList.add('shown'));
+        }).catch(() => {
+            cgVid.classList.add('shown');
+        });
+        if (onOk) onOk();
+    };
+
+    cgVid.onended = () => {
+        // 视频播完自动推进到下一场景
+        dismissCG();
+    };
+
+    cgVid.onerror = () => {
+        if (resolved) return; resolved = true;
+        cgVid.src = '';
+        if (onFail) onFail();
+    };
+
+    // Timeout
+    setTimeout(() => {
+        if (!resolved) { resolved = true; cgVid.src = ''; if (onFail) onFail(); }
+    }, 2000);
+}
+
+function tryLoadImage(path) {
+    cgImg.src = path;
+    cgImg.onerror = () => { dismissCG(); };
+    cgImg.onload = () => {
+        cgImg.style.display = '';
+        requestAnimationFrame(() => cgImg.classList.add('shown'));
+    };
+    if (cgImg.complete && cgImg.naturalWidth > 0) {
+        cgImg.style.display = '';
+        cgImg.classList.add('shown');
+    }
+}
+
+function dismissCG() {
+    cgImg.classList.remove('shown');
+    cgImg.style.display = 'none';
+    cgVid.classList.remove('shown');
+    cgVid.pause();
+    cgVid.src = '';
+    cgVid.style.display = 'none';
+    cgIsVideo = false;
+    cgOverlay.classList.remove('active');
+    clickIndicator.style.display = 'block';
+    if (cgResolve) {
+        const r = cgResolve;
+        cgResolve = null;
+        setTimeout(() => r(), 300);
+    }
+}
+
+// CG click handler
+cgOverlay.addEventListener('click', (e) => {
+    if (!cgOverlay.classList.contains('active')) return;
+    e.stopPropagation();
+    dismissCG();
+});
+
+// ==================== BATTLE SYSTEM ====================
+const BATTLE_BG = 'bg/';
+const battleScreen = document.getElementById('battle-screen');
+const battleEnemies = document.getElementById('battle-enemies');
+const battleParty = document.getElementById('battle-party');
+const battleLog = document.getElementById('battle-log');
+const battleActions = document.getElementById('battle-actions');
+const battleSkills = document.getElementById('battle-skills');
+
+// === CHARACTER STATS & SKILLS ===
+const baseStats = {
+    '张聃轩': { lv:3, hp:130, mp:55, atk:30, def:16, spd:24,
+        skills: {
+            '空间冲拳': { dmg:15, mp:5, desc:'以空间折叠之力挥拳' },
+            '瞬移': { dmg:0, mp:15, desc:'闪避下回合所有攻击', evade:true },
+            '虚空步': { dmg:20, mp:20, desc:'撕裂空间，必定先手', first:true },
+            '空间撕裂': { dmg:40, mp:30, desc:'撕裂空间造成巨量伤害' },
+        }
+    },
+    '聿景鹭': { lv:1, hp:90, mp:50, atk:18, def:18, spd:16,
+        skills: {
+            '冰锥': { dmg:15, mp:5, desc:'凝聚冰锥攻击' },
+            '冰盾': { dmg:0, mp:10, desc:'三回合内减伤30%', shield:0.3 },
+            '冰封': { dmg:10, mp:20, desc:'冻结敌人一回合', freeze:true },
+        }
+    },
+    '高梦抒': { lv:1, hp:95, mp:55, atk:28, def:10, spd:22,
+        skills: {
+            '暗影箭': { dmg:20, mp:8, desc:'暗系基础攻击' },
+            '意识干扰': { dmg:5, mp:12, desc:'降低敌人命中率', blind:true },
+            '暗杀突刺': { dmg:45, mp:25, desc:'必中一击', surehit:true },
+        }
+    },
+    '郭梓成': { lv:1, hp:85, mp:60, atk:16, def:13, spd:18,
+        skills: {
+            '光刃斩': { dmg:18, mp:5, desc:'光能凝聚为刃' },
+            '光之治愈': { dmg:-20, mp:15, desc:'回复20点HP', heal:20 },
+            '光之祝福': { dmg:0, mp:20, desc:'全队攻击力提升20%', buff:0.2 },
+        }
+    },
+    '任家熠': { lv:1, hp:80, mp:100, atk:22, def:8, spd:25,
+        skills: {
+            '时缓': { dmg:0, mp:25, desc:'敌人跳过下回合', stun:true },
+            '空间坍缩': { dmg:50, mp:35, desc:'制造微型空间坍缩' },
+            '时空裂隙': { dmg:30, mp:30, desc:'全体攻击+减速', aoe:true },
+        }
+    },
+    '陈浩': { lv:1, hp:60, mp:20, atk:5, def:5, spd:8,
+        skills: {
+            '扔盘子': { dmg:8, mp:0, desc:'物理攻击' },
+            '战斗餐': { dmg:-25, mp:10, desc:'回复25点HP', heal:25 },
+        }
+    },
+};
+
+// Player party stats (runtime, copied from baseStats and modified by leveling)
+let playerStats = {};
+
+function initPlayerStats() {
+    for (const [name, s] of Object.entries(baseStats)) {
+        playerStats[name] = {
+            lv: s.lv, hp: s.hp, maxHp: s.hp, mp: s.mp, maxMp: s.mp,
+            atk: s.atk, def: s.def, spd: s.spd, exp: 0,
+            skills: JSON.parse(JSON.stringify(s.skills)),
+        };
+    }
+}
+
+function levelUp(name, levels = 1) {
+    const s = playerStats[name];
+    for (let i = 0; i < levels; i++) {
+        s.lv++;
+        s.maxHp += 15 + Math.floor(Math.random() * 10);
+        s.hp = s.maxHp;
+        s.maxMp += 8 + Math.floor(Math.random() * 5);
+        s.mp = s.maxMp;
+        s.atk += 3 + Math.floor(Math.random() * 3);
+        s.def += 2 + Math.floor(Math.random() * 2);
+        s.spd += 1 + Math.floor(Math.random() * 2);
+    }
+    // Unlock skills at certain levels
+    if (name === '张聃轩') {
+        if (s.lv >= 3 && !s.skills['虚空步']) s.skills['虚空步'] = baseStats['张聃轩'].skills['虚空步'];
+        if (s.lv >= 7 && !s.skills['空间撕裂']) s.skills['空间撕裂'] = baseStats['张聃轩'].skills['空间撕裂'];
+    }
+    if (name === '聿景鹭' && s.lv >= 5 && !s.skills['冰封']) s.skills['冰封'] = baseStats['聿景鹭'].skills['冰封'];
+    if (name === '高梦抒' && s.lv >= 6 && !s.skills['暗杀突刺']) s.skills['暗杀突刺'] = baseStats['高梦抒'].skills['暗杀突刺'];
+}
+
+// === ENEMY DATABASE ===
+const enemyDB = {
+    '聿景鹭_切磋': { name:'聿景鹭', lv:4, hp:110, mp:45, atk:20, def:16, spd:16,
+        skills:[{ name:'冰锥', dmg:15, mp:5 },{ name:'冰盾', dmg:0, mp:10, shield:0.3 }], exp:30, gold:0, ai:'balanced' },
+    '赵猛': { name:'赵猛', lv:7, hp:180, mp:20, atk:30, def:22, spd:10,
+        skills:[{ name:'重拳', dmg:28, mp:0 }], exp:50, gold:20, ai:'aggressive' },
+    '陈浩_切磋': { name:'陈浩', lv:1, hp:50, mp:10, atk:5, def:5, spd:8,
+        skills:[{ name:'扔盘子', dmg:5, mp:0 },{ name:'战斗餐', dmg:-20, mp:10, heal:20 }], exp:10, gold:0, ai:'support' },
+    '高梦抒_切磋': { name:'高梦抒', lv:6, hp:130, mp:55, atk:26, def:12, spd:22,
+        skills:[{ name:'暗影箭', dmg:20, mp:8 },{ name:'意识干扰', dmg:5, mp:12, blind:true }], exp:40, gold:0, ai:'balanced' },
+    '郭梓成_切磋': { name:'郭梓成', lv:5, hp:100, mp:50, atk:18, def:13, spd:18,
+        skills:[{ name:'光刃斩', dmg:18, mp:5 },{ name:'光之治愈', dmg:-20, mp:15, heal:20 }], exp:35, gold:0, ai:'support' },
+    '林墨': { name:'林墨', lv:6, hp:120, mp:60, atk:18, def:14, spd:24,
+        skills:[{ name:'风刃', dmg:16, mp:6 },{ name:'顺风', dmg:0, mp:10, buff:0.3 },{ name:'风墙', dmg:0, mp:15, reflect:true }], exp:45, gold:10, ai:'balanced' },
+    '叶澜': { name:'叶澜导师', lv:30, hp:800, mp:300, atk:60, def:40, spd:40,
+        skills:[{ name:'空间撕裂', dmg:50, mp:20 },{ name:'虚空步', dmg:25, mp:15, first:true }], exp:100, gold:0, ai:'tutorial' },
+    '暗系班长': { name:'暗系班长', lv:7, hp:160, mp:65, atk:22, def:15, spd:18,
+        skills:[{ name:'暗影缠绕', dmg:22, mp:10 },{ name:'夜幕', dmg:0, mp:15, blind:true }], exp:45, gold:15, ai:'balanced' },
+    '暗影假人': { name:'暗影假人', lv:3, hp:60, mp:0, atk:8, def:6, spd:5,
+        skills:[{ name:'撞击', dmg:8, mp:0 }], exp:15, gold:0, ai:'random' },
+    '王烈': { name:'王烈', lv:5, hp:200, mp:30, atk:12, def:25, spd:8,
+        skills:[{ name:'岩壁', dmg:0, mp:15, shield:0.5 },{ name:'碎石投掷', dmg:10, mp:0 }], exp:40, gold:10, ai:'defensive' },
+    '苏晴': { name:'苏晴', lv:6, hp:140, mp:70, atk:16, def:14, spd:16,
+        skills:[{ name:'水疗', dmg:-25, mp:10, heal:25 },{ name:'水箭', dmg:14, mp:5 }], exp:40, gold:10, ai:'support' },
+    '铁山': { name:'铁山', lv:8, hp:100, mp:20, atk:40, def:8, spd:6,
+        skills:[{ name:'爆裂拳', dmg:42, mp:10 }], exp:55, gold:15, ai:'aggressive' },
+    '柳如烟': { name:'柳如烟', lv:7, hp:140, mp:50, atk:18, def:14, spd:16,
+        skills:[{ name:'毒雾', dmg:8, mp:10, poison:8 },{ name:'毒牙', dmg:16, mp:8, poison:5 }], exp:50, gold:12, ai:'balanced' },
+    '韩锋': { name:'韩锋', lv:9, hp:120, mp:80, atk:20, def:12, spd:30,
+        skills:[{ name:'疾风连斩', dmg:24, mp:15, hits:3 },{ name:'风之加护', dmg:0, mp:20, dodge:0.4 }], exp:60, gold:18, ai:'aggressive' },
+    '任家熠_试炼': { name:'任家熠', lv:10, hp:150, mp:100, atk:28, def:12, spd:25,
+        skills:[{ name:'时缓', dmg:0, mp:25, stun:true },{ name:'空间坍缩', dmg:50, mp:35 }], exp:60, gold:0, ai:'tutorial' },
+    '暗影情报员': { name:'暗影情报员', lv:7, hp:150, mp:30, atk:20, def:14, spd:14,
+        skills:[{ name:'暗袭', dmg:20, mp:8 }], exp:45, gold:10, ai:'aggressive' },
+    '火系学员': { name:'火系学员', lv:8, hp:170, mp:55, atk:22, def:14, spd:16,
+        skills:[{ name:'火焰弹', dmg:22, mp:8 },{ name:'燃烧', dmg:10, mp:15, poison:6 }], exp:50, gold:15, ai:'aggressive' },
+    '陆远': { name:'陆远', lv:10, hp:250, mp:80, atk:28, def:18, spd:20,
+        skills:[{ name:'雷击', dmg:28, mp:10 },{ name:'雷网', dmg:22, mp:25, aoe:true },{ name:'雷铠', dmg:0, mp:20, shield:0.5 }], exp:80, gold:25, ai:'balanced' },
+    '影刃': { name:'影刃', lv:15, hp:350, mp:120, atk:35, def:20, spd:22,
+        skills:[{ name:'暗影斩', dmg:38, mp:10 },{ name:'影分身', dmg:0, mp:25, clone:2 },{ name:'暗杀突刺', dmg:55, mp:30, surehit:true },{ name:'暗之铠', dmg:0, mp:20, shield:0.4 }], exp:150, gold:50, ai:'aggressive' },
+};
+function getEnemy(key) { const e = enemyDB[key]; return e ? {...e, maxHp:e.hp, mp:e.mp, maxMp:e.mp, key, skills:JSON.parse(JSON.stringify(e.skills)), status:[]} : null; }
+
+// === BATTLE STATE ===
+let battle = null;
+let battleCallback = null; // called with 'win' or 'lose' when battle ends
+
+function startBattle(battleKey, partyMembers) {
+    const enemy = getEnemy(battleKey);
+    if (!enemy) { console.warn('Battle not found:', battleKey); if(battleCallback)battleCallback('win'); return; }
+    const alliesInput = partyMembers || ['张聃轩'];
+    const allies = alliesInput.map(name => {
+        const s = playerStats[name] || playerStats['张聃轩'];
+        return { name, hp:s.hp, maxHp:s.maxHp, mp:s.mp, maxMp:s.maxMp,
+            atk:s.atk, def:s.def, spd:s.spd, skills:JSON.parse(JSON.stringify(s.skills)), status:[], isPlayer:true };
+    });
+    battle = { allies, enemies:[enemy], turnOrder:[], turnIndex:0, log:'', phase:'player_action' };
+    buildTurnOrder();
+    battleScreen.classList.add('active');
+    document.getElementById('text-box').style.display = 'none';
+    // Load portraits
+    const allyMain = allies[0];
+    const bpl = document.getElementById('btl-portrait-left');
+    const bpr = document.getElementById('btl-portrait-right');
+    if (allyMain) {
+        bpl.querySelector('img').src = `portraits/${allyMain.name}.png`;
+        bpl.querySelector('img').style.display = '';
+    }
+    bpr.querySelector('img').src = `portraits/${enemy.name}.png`;
+    bpr.querySelector('img').style.display = '';
+    updateBattleUI();
+    nextTurn();
+}
+
+function buildTurnOrder() {
+    battle.turnOrder = [];
+    const all = [...battle.allies, ...battle.enemies];
+    all.sort((a,b) => b.spd - a.spd);
+    for (const u of all) battle.turnOrder.push(u);
+    battle.turnIndex = 0;
+}
+
+function updateBattleUI() {
+    // Enemies
+    let eHtml = '';
+    for (const e of battle.enemies) {
+        if (e.hp <= 0) { eHtml += `<div class="battle-enemy dead"><div class="name">${e.name}</div><div class="hp-bar"><div class="hp-fill" style="width:0%"></div></div><div style="color:#888;font-size:0.7rem;">击破</div></div>`; continue; }
+        const pct = Math.max(0, Math.min(100, e.hp/e.maxHp*100));
+        eHtml += `<div class="battle-enemy ${battle.turnOrder[battle.turnIndex]===e?'acting':''}"><div class="name">${e.name} Lv.${e.lv||'?'}</div><div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div><div style="color:#999;font-size:0.7rem;">HP ${e.hp}/${e.maxHp}</div></div>`;
+    }
+    battleEnemies.innerHTML = eHtml;
+    // Allies
+    let aHtml = '';
+    for (const a of battle.allies) {
+        if (a.hp <= 0) { aHtml += `<div class="battle-ally dead"><div class="name">${a.name}</div><div>HP 0</div></div>`; continue; }
+        const hpPct = a.hp/a.maxHp*100; const mpPct = a.mp/a.maxMp*100;
+        aHtml += `<div class="battle-ally ${battle.turnOrder[battle.turnIndex]===a?'acting':''}"><div class="name">${a.name}</div><div class="hp-bar"><div class="hp-fill" style="width:${hpPct}%"></div></div><div class="mp-bar"><div class="mp-fill" style="width:${mpPct}%"></div></div><div class="stat-text">HP ${a.hp}/${a.maxHp} MP ${a.mp}/${a.maxMp}</div></div>`;
+    }
+    battleParty.innerHTML = aHtml;
+}
+
+function nextTurn() {
+    // Skip dead units
+    while (battle.turnIndex < battle.turnOrder.length) {
+        const u = battle.turnOrder[battle.turnIndex];
+        if (u.hp > 0) break;
+        battle.turnIndex++;
+    }
+    if (battle.turnIndex >= battle.turnOrder.length) {
+        battle.turnOrder = []; battle.turnIndex = 0; buildTurnOrder();
+    }
+    // Check win/lose
+    const allEnemiesDead = battle.enemies.every(e => e.hp <= 0);
+    const allAlliesDead = battle.allies.every(a => a.hp <= 0);
+    if (allEnemiesDead) { endBattle('win'); return; }
+    if (allAlliesDead) { endBattle('lose'); return; }
+
+    if (battle.turnIndex >= battle.turnOrder.length) { battle.turnIndex = 0; }
+    const actor = battle.turnOrder[battle.turnIndex];
+    if (actor.hp <= 0) { battle.turnIndex++; nextTurn(); return; }
+
+    updateBattleUI();
+    // Remove status effects
+    actor.status = actor.status || [];
+    actor.status = actor.status.filter(s => {
+        s.duration--; if (s.duration <= 0) { battle.log = `${actor.name} 的${s.name}效果结束`; battleLog.textContent = battle.log; return false; } return true;
+    });
+
+    if (actor.isPlayer) {
+        battle.phase = 'player_action';
+        showBattleActions(actor);
+    } else {
+        battle.phase = 'enemy_action';
+        battleLog.textContent = `${actor.name} 正在思考……`;
+        battleActions.innerHTML = ''; battleSkills.style.display = 'none';
+        setTimeout(() => enemyAct(actor), 800);
+    }
+}
+
+function showBattleActions(actor) {
+    battleSkills.style.display = 'none';
+    battleActions.innerHTML = `
+        <button class="battle-btn" onclick="playerAttack()">⚔ 攻击</button>
+        <button class="battle-btn" onclick="showSkillMenu()">✨ 技能</button>
+        <button class="battle-btn" onclick="playerDefend()">🛡 防御</button>
+        <button class="battle-btn danger" onclick="playerFlee()">🏃 逃跑</button>
+    `;
+}
+
+function showSkillMenu() {
+    const actor = battle.turnOrder[battle.turnIndex];
+    const skills = Object.entries(actor.skills);
+    let html = '';
+    for (const [name, s] of skills) {
+        const canUse = actor.mp >= s.mp;
+        html += `<button class="battle-skill-btn ${canUse?'':'no-mp'}" onclick="${canUse?`playerSkill('${name}')`:''}">${name} (${s.mp}MP) - ${s.desc||''}</button>`;
+    }
+    html += `<button class="battle-skill-btn" onclick="showBattleActions(battle.turnOrder[battle.turnIndex])" style="background:rgba(200,168,110,0.1)">↩ 返回</button>`;
+    battleSkills.innerHTML = html;
+    battleSkills.style.display = 'flex';
+    battleActions.innerHTML = '';
+}
+
+function calcDamage(atk, def, skillDmg) {
+    const base = skillDmg + (atk - def) * 0.5;
+    const variance = 0.85 + Math.random() * 0.3;
+    return Math.max(1, Math.floor(base * variance));
+}
+
+function playerAttack() {
+    const actor = battle.turnOrder[battle.turnIndex];
+    const target = selectEnemyTarget();
+    if (!target) return;
+    const dmg = calcDamage(actor.atk, target.def, 10);
+    target.hp -= dmg;
+    battle.log = `${actor.name} 攻击！造成 ${dmg} 点伤害`;
+    battleLog.textContent = battle.log; updateBattleUI();
+    endPlayerTurn();
+}
+
+function playerSkill(name) {
+    const actor = battle.turnOrder[battle.turnIndex];
+    const skill = actor.skills[name];
+    if (!skill || actor.mp < skill.mp) return;
+    actor.mp -= skill.mp;
+
+    if (skill.heal) {
+        actor.hp = Math.min(actor.maxHp, actor.hp + skill.heal);
+        battle.log = `${actor.name} 使用 ${name}！回复 ${skill.heal} HP`;
+    } else if (skill.evade) {
+        actor.status.push({ name:'闪避', duration:1, evade:true });
+        battle.log = `${actor.name} 使用 ${name}！下回合将闪避所有攻击`;
+    } else if (skill.buff) {
+        actor.atk = Math.floor(actor.atk * (1 + skill.buff));
+        actor.status.push({ name:'攻击提升', duration:3 });
+        battle.log = `${actor.name} 使用 ${name}！攻击力提升`;
+    } else if (skill.stun) {
+        const target = selectEnemyTarget();
+        if (target) { target.status.push({ name:'时停', duration:1, stunned:true }); battle.log = `${actor.name} 使用 ${name}！敌人下回合无法行动`; }
+    } else {
+        const target = selectEnemyTarget();
+        if (target) {
+            const dmg = calcDamage(actor.atk, target.def, skill.dmg);
+            target.hp -= dmg;
+            if (skill.poison) target.status.push({ name:'中毒', duration:3, poison:skill.poison });
+            if (skill.freeze) target.status.push({ name:'冻结', duration:1, stunned:true });
+            battle.log = `${actor.name} 使用 ${name}！造成 ${dmg} 点伤害`;
+        }
+    }
+    battleLog.textContent = battle.log; updateBattleUI();
+    endPlayerTurn();
+}
+
+function playerDefend() {
+    const actor = battle.turnOrder[battle.turnIndex];
+    actor.status.push({ name:'防御', duration:1, defend:true });
+    battle.log = `${actor.name} 进入防御姿态`;
+    battleLog.textContent = battle.log; updateBattleUI();
+    endPlayerTurn();
+}
+
+function playerFlee() {
+    if (Math.random() < 0.4) {
+        battle.log = '逃跑成功！';
+        endBattle('flee');
+    } else {
+        battle.log = '逃跑失败！';
+        battleLog.textContent = battle.log;
+        endPlayerTurn();
+    }
+}
+
+function selectEnemyTarget() {
+    const alive = battle.enemies.filter(e => e.hp > 0);
+    return alive.length > 0 ? alive[0] : null;
+}
+
+function endPlayerTurn() {
+    battleSkills.style.display = 'none'; battleActions.innerHTML = '';
+    setTimeout(() => { battle.turnIndex++; nextTurn(); }, 600);
+}
+
+function enemyAct(actor) {
+    if (actor.hp <= 0) { battle.turnIndex++; nextTurn(); return; }
+    // Check stun
+    if (actor.status.some(s => s.stunned)) {
+        battle.log = `${actor.name} 被控制，无法行动！`;
+        battleLog.textContent = battle.log; updateBattleUI();
+        setTimeout(() => { battle.turnIndex++; nextTurn(); }, 600); return;
+    }
+    // Apply poison
+    const poison = actor.status.find(s => s.poison);
+    if (poison) { actor.hp -= poison.poison; battle.log = `${actor.name} 受到中毒伤害 ${poison.poison}`; }
+
+    const allyTargets = battle.allies.filter(a => a.hp > 0);
+    if (allyTargets.length === 0) { endBattle('lose'); return; }
+    const target = allyTargets[Math.floor(Math.random() * allyTargets.length)];
+
+    // AI: use skill if MP > 50% and has damaging skills
+    const dmgSkills = (actor.skills||[]).filter(s => s.dmg > 0 && actor.mp >= s.mp);
+    const healSkills = (actor.skills||[]).filter(s => (s.heal||0) > 0 && actor.hp < actor.maxHp*0.5 && actor.mp >= s.mp);
+
+    if (healSkills.length > 0 && Math.random() < 0.6) {
+        const sk = healSkills[0]; actor.mp -= sk.mp;
+        actor.hp = Math.min(actor.maxHp, actor.hp + sk.heal);
+        battle.log = `${actor.name} 使用回复技能！回复 ${sk.heal} HP`;
+    } else if (dmgSkills.length > 0 && Math.random() < 0.7) {
+        const sk = dmgSkills[Math.floor(Math.random() * dmgSkills.length)]; actor.mp -= sk.mp;
+        const dmg = calcDamage(actor.atk, target.def, sk.dmg);
+        const actualDef = target.status.some(s => s.defend) ? Math.floor(dmg * 0.5) : dmg;
+        const actual = target.status.some(s => s.evade) ? 0 : actualDef;
+        target.hp -= actual;
+        battle.log = `${actor.name} 使用 ${sk.name}！对 ${target.name} 造成 ${actual} 点伤害`;
+        if (sk.poison && actual > 0) target.status.push({ name:'中毒', duration:3, poison:sk.poison });
+    } else {
+        const dmg = calcDamage(actor.atk, target.def, 8);
+        const actualDef = target.status.some(s => s.defend) ? Math.floor(dmg * 0.5) : dmg;
+        const actual = target.status.some(s => s.evade) ? 0 : actualDef;
+        target.hp -= actual;
+        battle.log = `${actor.name} 攻击 ${target.name}！造成 ${actual} 点伤害`;
+    }
+    battleLog.textContent = battle.log; updateBattleUI();
+    setTimeout(() => { battle.turnIndex++; nextTurn(); }, 600);
+}
+
+function endBattle(result) {
+    battleScreen.classList.remove('active');
+    document.getElementById('text-box').style.display = '';
+    const enemy = battle.enemies[0];
+    battleLog.textContent = '';
+
+    if (result === 'win') {
+        // Award EXP
+        const exp = (enemyDB[enemy.key]?.exp || 30);
+        for (const a of battle.allies) {
+            if (!playerStats[a.name]) continue;
+            playerStats[a.name].exp += exp;
+            playerStats[a.name].hp = Math.max(1, a.hp);
+            playerStats[a.name].mp = a.mp;
+            // Check level up
+            const expNeeded = playerStats[a.name].lv * 100;
+            if (playerStats[a.name].exp >= expNeeded) {
+                playerStats[a.name].exp -= expNeeded;
+                levelUp(a.name);
+            }
+        }
+    } else {
+        // Lose: HP reset to 1
+        for (const a of battle.allies) {
+            if (playerStats[a.name]) { playerStats[a.name].hp = 1; playerStats[a.name].mp = 0; }
+        }
+    }
+
+    if (battleCallback) { const cb = battleCallback; battleCallback = null; battle = null; cb(result); }
+}
+
+// Battle trigger from dialogue: dialogue.battle = { key:'赵猛', party:['张聃轩'], winNext:'scene_key', loseNext:'scene_key' }
+async function triggerBattle(battleData) {
+    return new Promise(resolve => {
+        battleCallback = resolve;
+        initPlayerStats(); // ensure stats initialized
+        startBattle(battleData.key, battleData.party || ['张聃轩']);
+    });
+}
+
+// Initialize stats on game start
+function initBattleSystem() {
+    initPlayerStats();
+}
+
+// --- AFFECTION HUD ---
+function updateAffectionHUD(changedChar = null) {
+    const chars = ['聿景鹭', '高梦抒', '郭梓成', '任家熠'];
+    let html = '';
+    for (const c of chars) {
+        const val = state.affection[c];
+        const pct = Math.max(2, Math.min(100, (val / 60) * 100));
+        const highlight = (c === changedChar) ? ' style="box-shadow: 0 0 10px rgba(224,85,106,0.5);"' : '';
+        html += `<div class="aff-row"${highlight}>
+            <span class="aff-name">${c}</span>
+            <div class="aff-bar-bg"><div class="aff-bar-fill" style="width:${pct}%"></div></div>
+            <span class="aff-val">${val}</span>
+        </div>`;
+    }
+    affectionHud.innerHTML = html;
+
+    // flash effect for changed character
+    if (changedChar) {
+        setTimeout(() => updateAffectionHUD(null), 1500);
+    }
+}
+
+// --- TYPEWRITER ---
+function typewriter(text, speed = 35) {
+    return new Promise(resolve => {
+        if (state.typewriterTimer) clearTimeout(state.typewriterTimer);
+        state.isTyping = true;
+        state.typewriterResolve = resolve;
+
+        dialogueText.innerHTML = '';
+        clickIndicator.style.display = 'none';
+
+        let i = 0;
+        const chars = [...text];
+
+        function tick() {
+            if (i >= chars.length) {
+                state.isTyping = false;
+                clickIndicator.style.display = 'block';
+                state.typewriterResolve = null;
+                resolve();
+                return;
+            }
+            dialogueText.innerHTML += chars[i];
+            i++;
+            // vary speed for natural feel
+            const delay = (chars[i-1] === '，' || chars[i-1] === '。' || chars[i-1] === '…') ? speed * 4 :
+                          (chars[i-1] === '！' || chars[i-1] === '？') ? speed * 3 :
+                          (chars[i-1] === '、' || chars[i-1] === '—') ? speed * 2 :
+                          speed;
+            state.typewriterTimer = setTimeout(tick, delay);
+        }
+        tick();
+    });
+}
+
+function skipTypewriter() {
+    if (state.isTyping && state.typewriterResolve) {
+        clearTimeout(state.typewriterTimer);
+        state.isTyping = false;
+        // show all text immediately
+        dialogueText.innerHTML = state.currentDialogue?.text || dialogueText.innerHTML;
+        clickIndicator.style.display = 'block';
+        // stop voice if playing during typewriter
+        stopSpeech();
+        const resolve = state.typewriterResolve;
+        state.typewriterResolve = null;
+        resolve();
+    }
+}
+
+// --- DIALOGUE ---
+async function showDialogue(dialogue) {
+    // stop any previous voice
+    stopSpeech();
+
+    state.currentDialogue = dialogue;
+    state.sceneId = dialogue.sceneId;
+
+    // update background
+    setBackground(dialogue.bg || dialogue.sceneId);
+
+    // speaker
+    if (dialogue.speaker) {
+        speakerName.style.display = 'block';
+        speakerName.textContent = dialogue.speaker;
+    } else {
+        speakerName.style.display = 'none';
+    }
+
+    // update portrait based on speaker
+    if (dialogue.speaker && dialogue.speaker !== '旁白' && dialogue.speaker !== '同学们' && dialogue.speaker !== '？？？') {
+        showPortrait(dialogue.speaker);
+    } else if (dialogue.speaker === '旁白') {
+        hideBothPortraits();
+    }
+
+    // 语音先启动，等TTS开始出声后再出字
+    if (voiceSettings.enabled && dialogue.speaker !== '旁白') {
+        speakDialogue(dialogue);
+        await new Promise(r => setTimeout(r, 500));
+    }
+
+    // 打字速度匹配语音节奏（中文约3-4字/秒 → ~280ms/字）
+    await typewriter(dialogue.text, 80);
+}
+
+// --- CHOICES ---
+function showChoices(choices) {
+    choicesContainer.innerHTML = '';
+    choicesContainer.classList.remove('hidden');
+    clickIndicator.style.display = 'none';
+
+    for (let i = 0; i < choices.length; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = `${String.fromCharCode(65 + i)}. ${choices[i].label}`;
+        btn.addEventListener('click', () => {
+            const c = choices[i];
+            // apply affection changes
+            if (c.affection) {
+                for (const [char, delta] of Object.entries(c.affection)) {
+                    state.affection[char] = Math.max(0, Math.min(60, state.affection[char] + delta));
+                    updateAffectionHUD(char);
+                }
+            }
+            // set flags
+            if (c.flag) state.flags[c.flag] = true;
+            if (c.flagVal) state.flags[c.flagVal[0]] = c.flagVal[1];
+
+            choicesContainer.classList.add('hidden');
+            choicesContainer.innerHTML = '';
+            clickIndicator.style.display = 'block';
+
+            // handle battle if choice triggers one
+            const doAdvance = async () => {
+                if (c.battle) {
+                    const result = await triggerBattle(c.battle);
+                    const nextKey = c.battle[result] || c.next;
+                    // find next scene in flow and jump to it
+                    const idx = findSceneInFlow(nextKey);
+                    if (idx >= 0) {
+                        currentFlowIndex = idx + 1; // +1 because advanceDialogue will increment
+                        const item = chapterFlow[idx];
+                        if (item && item.type === 'scene') {
+                            currentSceneData = scenes[item.key];
+                            if (currentSceneData) currentSceneData._sceneId = item.key;
+                            currentSceneIndex = 0;
+                        }
+                    } else {
+                        state.dialogueIndex = nextKey;
+                    }
+                } else {
+                    state.dialogueIndex = c.next;
+                }
+                advanceDialogue();
+            };
+            doAdvance();
+        });
+        choicesContainer.appendChild(btn);
+    }
+}
+
+// --- SCENE DATA ---
+// Chapter 1: 觉醒·天地异象
+const scenes = {};
+
+// Scene: 教室 - 平凡的下午
+scenes['ch1_classroom_1'] = [
+    { speaker: '旁白', text: '天京市第一中学，下午第三节课。闷热的空气让整个教室弥漫着昏昏欲睡的气息。', bg: 'classroom' },
+    { speaker: '旁白', text: '窗外的夕阳把天空染成了橘红色。张聃轩托着腮，目光涣散地望着窗外的天际线。', bg: 'classroom' },
+    { speaker: '旁白', text: '作为一个没有觉醒任何异能的普通高三学生，他的日常就是——发呆、抄作业、被老师点名。', bg: 'classroom' },
+    { speaker: '数学老师', text: '张聃轩！', bg: 'classroom' },
+    { speaker: '旁白', text: '数学老师的声音像一盆冷水泼过来。张聃轩一个激灵站了起来。', bg: 'classroom' },
+    { speaker: '数学老师', text: '你来回答这道空间坐标变换的题目。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '（揉眼睛）……啊，好的，老师。', bg: 'classroom' },
+    { speaker: '旁白', text: '张聃轩望向黑板，密密麻麻的公式让他本能地想要说"不会"。但就在这一瞬间——', bg: 'classroom' },
+    { speaker: '旁白', text: '他的瞳孔微微放大。那些抽象的 x、y、z 坐标轴，在他眼中不再是枯燥的数学符号。', bg: 'classroom' },
+    { speaker: '旁白', text: '他"看到"了。看到了一条条金色的丝线，像蛛网一样覆盖着整个教室——那是空间本身的脉络。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '（喃喃自语）这是什么……好美……', bg: 'classroom' },
+    { speaker: '旁白', text: '他的手不由自主地抬起来，指尖轻轻触碰到了一根常人看不见的金色丝线——', bg: 'classroom' },
+    { speaker: '旁白', text: '然后他下意识地，轻轻一拨。', bg: 'classroom' },
+    { speaker: '旁白', text: '——嗡！！', bg: 'classroom' },
+    { speaker: '旁白', text: '整个教室的空间像被投入石子的水面，泛起一圈圈肉眼可见的半透明涟漪。', bg: 'classroom' },
+    { speaker: '旁白', text: '黑板上的粉笔字开始扭曲、折叠。课桌在教室两端瞬间交换了位置。', bg: 'classroom' },
+    { speaker: '旁白', text: '窗户外的景象像故障的电视屏幕一样——撕裂、拼接、再撕裂。', bg: 'classroom' },
+    { speaker: '同学们', text: '啊啊啊啊啊——！！！', bg: 'classroom' },
+    { speaker: '旁白', text: '尖叫声四起。有人发现自己周围的空气在震动。有人脚下的地板变成了液态。', bg: 'classroom' },
+    { speaker: '旁白', text: '更有人惊恐地发现——自己在漂浮。整个人悬浮在半空中，像失去了重力。', bg: 'classroom' },
+    { speaker: '旁白', text: '张聃轩低头看着自己的双手。他的瞳孔不知何时变成了纯粹的银白色。', bg: 'classroom' },
+    { speaker: '旁白', text: '瞳孔深处，仿佛倒映着一个正在坍缩的微型宇宙——星辰在旋转、银河在流淌。', bg: 'classroom' },
+    { speaker: '旁白', text: '——轰！！！！', bg: 'classroom' },
+    { speaker: '旁白', text: '一道直径百米的银白色光柱从教学楼冲天而起，贯穿云霄。', bg: 'sky_vortex', cg: 'cg1_awakening' },
+];
+
+// Scene: 天空异象
+scenes['ch1_sky'] = [
+    { speaker: '旁白', text: '天京市上空，以光柱为中心，天空开始急速旋转。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '一个覆盖整座城市的巨大漩涡在云层中撕开一道口子。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '而漩涡的中心——是一片星空。不是在地球上能看到的星空。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '无数陌生的星系在漩涡中旋转、碰撞、湮灭、重生。仿佛宇宙的某个角落被硬生生扯到了这座城市的头顶。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '更诡异的是，漩涡中悬浮着无数镜面般的空间碎片。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '有的碎片里映出远古恐龙的身影，有的映出来来的钢铁城市，有的映着从未在地球存在过的奇幻世界。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '整个天京市，所有异能者同时停下了手中的一切，望向天空。', bg: 'sky_vortex', cg: 'cg2_sky_omen' },
+    { speaker: '旁白', text: '他们感到了一种——来自灵魂深处的战栗。', bg: 'sky_vortex' },
+];
+
+// Scene: 院长办公室
+scenes['ch1_office'] = [
+    { speaker: '旁白', text: '星辰学院·院长办公室。白发苍苍的院长秦破军正在批阅文件。', bg: 'office' },
+    { speaker: '旁白', text: '突然——啪！他手中的钢笔断成两截。墨水溅了一桌。', bg: 'office' },
+    { speaker: '旁白', text: '年逾七旬的秦破军是华夏仅有的三位 SS 级异能者之一。三十年来，从未有人见过他失态。', bg: 'office' },
+    { speaker: '旁白', text: '但此刻，他猛地站起身，撞翻了身后的椅子，三步冲到窗前。', bg: 'office' },
+    { speaker: '秦破军', text: '（手在微微颤抖）这个波动……空间系……不，是更纯粹的空间本源之力！', bg: 'office' },
+    { speaker: '旁白', text: '他拉开窗帘，那道银白色光柱映入眼帘。老人的眼中闪过一丝泪光。', bg: 'office' },
+    { speaker: '秦破军', text: '五十年了。从二十岁等到七十岁，整整五十年……终于等到了。', bg: 'office' },
+    { speaker: '秦破军', text: '空间系 SSS——代号「虚空之主」。预言中的第七人，出现在天京了。', bg: 'office' },
+    { speaker: '旁白', text: '他按下桌上的红色按钮。瞬间，整个星辰学院的警报声响彻云霄。', bg: 'office' },
+];
+
+// Scene: 暗影议会
+scenes['ch1_underground'] = [
+    { speaker: '旁白', text: '天京市地下深处。一间没有窗户的昏暗会议室里，七道全息投影围坐在圆桌前。', bg: 'underground' },
+    { speaker: '暗影议员A', text: 'SSS 级空间波动，已确认。位置在天京市第一中学教学楼三层。', bg: 'underground' },
+    { speaker: '暗影议员B', text: '强度评级……超出测量仪上限。推测为初次觉醒爆发。', bg: 'underground' },
+    { speaker: '暗影议员C', text: '必须在星辰学院之前控制住目标。SSS 级的力量如果不能为我们所用——', bg: 'underground' },
+    { speaker: '旁白', text: '会议室沉默了整整十秒。第七道投影——为首的那人——缓缓开口。', bg: 'underground' },
+    { speaker: '暗影议长', text: '那就必须在他成长起来之前……毁掉。', bg: 'underground' },
+    { speaker: '暗影议长', text: '启动「斩首计划」。派三名 S 级执行者。不惜代价。', bg: 'underground' },
+];
+
+// Scene: 走廊 - 聿景鹭
+scenes['ch1_corridor'] = [
+    { speaker: '旁白', text: '天京市第一中学·教学楼走廊。人群在疯狂往外涌。', bg: 'corridor' },
+    { speaker: '旁白', text: '但有一个女生逆着人流，朝着震动传来的方向跑去。', bg: 'corridor' },
+    { speaker: '聿景鹭', text: '（咬牙）这股力量……不可能……', bg: 'corridor' },
+    { speaker: '旁白', text: '聿景鹭，A 级冰系异能者。她是这所普通高中里为数不多的已觉醒者。', bg: 'corridor' },
+    { speaker: '旁白', text: '今天她本该去参加星辰学院的提前招生面试。', bg: 'corridor' },
+    { speaker: '旁白', text: '但此刻，她体内的冰系异能在哀鸣。A 级在 SSS 级面前，就像烛火之于烈日。', bg: 'corridor' },
+    { speaker: '聿景鹭', text: '（嘴唇发白）这个方向……是高三三班……张聃轩的班级？！', bg: 'corridor' },
+    { speaker: '聿景鹭', text: '不……不会吧？！张聃轩？！那个连体育课八百米都跑不动的张聃轩？！', bg: 'corridor' },
+    { speaker: '旁白', text: '她咬紧牙关，手中凝聚出一层薄冰护住自己，继续逆着人流冲向三楼。', bg: 'corridor' },
+];
+
+// Scene: 天台 - 高梦抒
+scenes['ch1_rooftop'] = [
+    { speaker: '旁白', text: '教学楼天台。一个少女站在围栏边缘，琥珀色的眼睛倒映着银色光柱。', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '（挂掉通讯器，面无表情）目标确认。张聃轩，男，18 岁。此前无任何觉醒迹象。', bg: 'rooftop' },
+    { speaker: '旁白', text: '高梦抒——暗影议会安插在第一中学的监视员。B 级暗系异能者。', bg: 'rooftop' },
+    { speaker: '旁白', text: '她在这里待了两年，监视每一个潜在的觉醒者。因为暗影议会早已推算到——第七位 SSS 级将在这所学校觉醒。', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '觉醒类型：空间系。评级——', bg: 'rooftop' },
+    { speaker: '旁白', text: '她顿了顿。即使是训练有素的她，在说出那个等级时也感到了一丝陌生的情绪。', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '……SSS。', bg: 'rooftop' },
+    { speaker: '旁白', text: '她从怀中取出一枚黑色的菱形晶体，对着它低声说了四个字。', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '请指示。', bg: 'rooftop' },
+    { speaker: '旁白', text: '晶体微微发光。对面传来冰冷的回复。', bg: 'rooftop' },
+    { speaker: '？？？', text: '保持监视。必要时——清除。', bg: 'rooftop' },
+    { speaker: '旁白', text: '高梦抒收起晶体。风吹起她的发梢。她发现自己的手指在微微发抖。', bg: 'rooftop', cg: 'cg4_rooftop_watcher' },
+    { speaker: '旁白', text: '不是恐惧。是某种她不愿承认的东西。', bg: 'rooftop' },
+];
+
+// Scene: 教室暴走 + 聿景鹭冲入 + 选择分支
+scenes['ch1_rampage'] = [
+    { speaker: '旁白', text: '教学楼里，张聃轩的暴走还在持续。', bg: 'classroom' },
+    { speaker: '陈浩', text: '喂喂喂……老张？？？你还好吗？？？！！！', bg: 'classroom' },
+    { speaker: '旁白', text: '陈浩是唯一一个没有逃跑的人。不是因为勇敢，而是双腿已经吓软了。', bg: 'classroom' },
+    { speaker: '旁白', text: '他亲眼看着张聃轩周身环绕着扭曲的空间乱流，银白色的瞳孔中没有任何人类该有的情感。', bg: 'classroom' },
+    { speaker: '旁白', text: '周围的桌椅被无形的力量碾碎成原子级别的尘埃。', bg: 'classroom' },
+    { speaker: '旁白', text: '下一瞬，尘埃重组——木椅变成了通透的水晶，黑板变成了透明的玻璃。', bg: 'classroom' },
+    { speaker: '旁白', text: '一本教科书在张聃轩手中翻开，每一页的内容都在无限折叠——一页纸里同时容纳了一千页的内容。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '（无意识地低语）空间……折叠……', bg: 'classroom' },
+    { speaker: '旁白', text: '他的意识处于一种难以名状的状态——清晰地感知到周围的每一寸空间。', bg: 'classroom' },
+    { speaker: '旁白', text: '每一个原子的位置。每一次空气分子的振动。空间对他而言不再是"距离"。', bg: 'classroom' },
+    { speaker: '旁白', text: '而是一张可以随意揉捏的薄纸。只要他想，他可以一步从教室跨到月球。', bg: 'classroom' },
+    { speaker: '旁白', text: '但是——信息量太大了。', bg: 'classroom' },
+    { speaker: '旁白', text: '整栋楼的尖叫声。远处的警笛。天空中直升机的螺旋桨。', bg: 'classroom' },
+    { speaker: '旁白', text: '更远处，数十股强大的能量波动正在高速逼近——他能"听"到每一个声波在空间中的传播。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '啊啊啊啊啊——好吵！！！', bg: 'classroom' },
+    { speaker: '旁白', text: '失控的空间异能像海啸般向四面八方扩散。教室里出现了空间裂缝——', bg: 'classroom' },
+    { speaker: '旁白', text: '黑色的裂隙凭空出现，吞噬掉触及的一切。', bg: 'classroom' },
+    { speaker: '旁白', text: '一棵樱花树从裂缝中掉了出来。然后是半台自动贩卖机。然后是一块印着陌生文字的广告牌。', bg: 'classroom' },
+    { speaker: '旁白', text: '那是从地球另一端——某个远在千里之外的城市——被空间裂隙瞬间传送过来的。', bg: 'classroom' },
+    { speaker: '旁白', text: '眼看裂缝即将扩大到整栋教学楼——', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '聃轩！！停下来！！！', bg: 'classroom' },
+    { speaker: '旁白', text: '聿景鹭冲进了教室。她双手凝聚出一面冰墙，勉强护住自己和她身后的陈浩。', bg: 'classroom' },
+    { speaker: '旁白', text: '但 A 级的冰系异能在 SSS 级面前几乎无法成型。冰墙在凝聚的瞬间就开始龟裂。', bg: 'classroom', cg: 'cg3_ice_wall' },
+    { speaker: '聿景鹭', text: '（冰墙在不断碎裂，却依然不退）张聃轩！你给我醒醒！！', bg: 'classroom' },
+];
+
+// Branch point 1: Response to 聿景鹭
+scenes['ch1_choice_ylu'] = [
+    { speaker: '张聃轩', text: '（瞳孔微微晃动）……雨……薇……？', bg: 'classroom' },
+    { speaker: '旁白', text: '在聿景鹭的声音中，张聃轩的意识似乎找回了一丝清明。但空间裂缝仍在扩大。', bg: 'classroom' },
+    { speaker: '旁白', text: '他必须做出反应——', bg: 'classroom' },
+];
+
+// After choice, continue to 高梦抒 intervention
+scenes['ch1_after_choice'] = [
+    { speaker: '旁白', text: '就在这一瞬间——一道黑影从教室外的走廊掠过。', bg: 'classroom' },
+    { speaker: '旁白', text: '高梦抒的手中射出一道黑色能量——暗系异能的「意识干扰」。', bg: 'classroom' },
+    { speaker: '旁白', text: '精准地命中张聃轩的后脑。', bg: 'classroom' },
+    { speaker: '旁白', text: '张聃轩眼前的景象模糊了。世界在旋转。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '（视线模糊）……你……是……', bg: 'classroom' },
+    { speaker: '旁白', text: '他甚至没来得及看清出手的人是谁，便失去了意识。', bg: 'classroom' },
+    { speaker: '旁白', text: '失控的空间异能失去了源头，迅速平息。银白色光柱缓缓消散。', bg: 'classroom' },
+    { speaker: '旁白', text: '天空中的漩涡也在几分钟后淡去，仿佛一切只是一场幻觉。', bg: 'sky_vortex' },
+    { speaker: '旁白', text: '但整座城市——不，整个世界——都知道那不是幻觉。', bg: 'city_view' },
+];
+
+// Scene: 高梦抒的选择分支
+scenes['ch1_gms_encounter'] = [
+    { speaker: '旁白', text: '空间暴走平息后，人群开始慢慢回拢。在一片混乱中，张聃轩被抬上了担架。', bg: 'corridor' },
+    { speaker: '旁白', text: '走廊的拐角处，一个身影正静静地望着这一切——高梦抒。', bg: 'corridor' },
+    { speaker: '旁白', text: '她收起手中的暗系能量，准备悄然离开。但聿景鹭注意到了她。', bg: 'corridor' },
+    { speaker: '聿景鹭', text: '（狐疑地盯着她）你……刚才是你出手的？是你让他停下来的？', bg: 'corridor' },
+    { speaker: '高梦抒', text: '（脚步顿住，没有回头）……我只是路过。', bg: 'corridor' },
+    { speaker: '旁白', text: '聿景鹭还来不及追问，高梦抒已经消失在了走廊的阴影中。', bg: 'corridor' },
+    { speaker: '旁白', text: '但聿景鹭记住了那双琥珀色的眼睛。那双眼睛里——藏着太多东西。', bg: 'corridor' },
+];
+
+// Scene: 医务室醒来
+scenes['ch1_infirmary'] = [
+    { speaker: '旁白', text: '星辰学院·特级医务室。三天后。', bg: 'infirmary' },
+    { speaker: '旁白', text: '张聃轩缓缓睁开眼睛。刺眼的白光让他本能地眯起眼。', bg: 'infirmary' },
+    { speaker: '张聃轩', text: '（沙哑）……这里是……', bg: 'infirmary' },
+    { speaker: '秦破军', text: '（苍老而中气十足的声音）星辰学院。你已经睡了三天了。', bg: 'infirmary' },
+    { speaker: '旁白', text: '张聃轩转过头。一个白发老人坐在床边，正笑呵呵地看着他。', bg: 'infirmary' },
+    { speaker: '秦破军', text: '醒了就好。自我介绍一下——秦破军，星辰学院现任院长。', bg: 'infirmary' },
+    { speaker: '秦破军', text: 'SSS 级空间异能者，十七岁的张聃轩。', bg: 'infirmary' },
+    { speaker: '秦破军', text: '你知不知道，在你觉醒之后的三天内，发生了什么？', bg: 'infirmary' },
+    { speaker: '张聃轩', text: '（茫然地摇头）……', bg: 'infirmary' },
+    { speaker: '秦破军', text: '全球七大地震带同时监测到异常空间波动。国际空间站观测到你释放的能量扭曲了方圆三百公里的大气层。', bg: 'infirmary' },
+    { speaker: '秦破军', text: '联合国紧急召开了三次闭门会议。十二个国家的异能组织都派了人赶往天京。', bg: 'infirmary' },
+    { speaker: '秦破军', text: '（语气转冷）而且——暗影议会已经派出了三名 S 级暗杀者来取你的命。', bg: 'infirmary' },
+    { speaker: '张聃轩', text: '（瞳孔微缩）……S 级？三名？', bg: 'infirmary' },
+    { speaker: '秦破军', text: '怕了？（微微一笑）放心，在星辰学院里，没人能动你一根头发。', bg: 'infirmary' },
+    { speaker: '旁白', text: '老人从怀中取出一份文件，递到了张聃轩面前。', bg: 'infirmary' },
+    { speaker: '秦破军', text: '张聃轩，欢迎来到真正的世界。星辰学院，欢迎你的加入。', bg: 'infirmary' },
+    { speaker: '旁白', text: '封面上四个烫金大字——「入学通知书」。', bg: 'infirmary', cg: 'cg6_starlight_invitation' },
+];
+
+// Scene: 郭梓成登场
+scenes['ch1_gzc'] = [
+    { speaker: '旁白', text: '病房的门被推开了。一个金发少女探进头来，湛蓝的眼睛里闪烁着纯粹的好奇。', bg: 'infirmary' },
+    { speaker: '郭梓成', text: '爷爷！他就是那个 SSS 级的新生吗？', bg: 'infirmary' },
+    { speaker: '秦破军', text: '（无奈）梓成，让你在外面等着……', bg: 'infirmary' },
+    { speaker: '郭梓成', text: '（已经冲到了床边，凑近张聃轩的脸）看起来也没有很厉害嘛～', bg: 'infirmary' },
+    { speaker: '旁白', text: '她伸出手指戳了戳张聃轩的脸颊，像在研究什么新奇的小动物。', bg: 'infirmary' },
+    { speaker: '张聃轩', text: '（往后缩）……你是谁啊？！', bg: 'infirmary' },
+    { speaker: '秦破军', text: '咳。这位是我的孙女，郭梓成。S 级光系异能者。你们以后会是同学。', bg: 'infirmary' },
+    { speaker: '郭梓成', text: '喂，张聃轩！听说你能折叠空间？', bg: 'infirmary' },
+    { speaker: '郭梓成', text: '那你能帮我把作业本从宿舍瞬间传过来吗？我今天早上忘带了——', bg: 'infirmary' },
+    { speaker: '旁白', text: '秦破军扶住了额头。张聃轩则被她这番脱线的请求弄得哭笑不得。', bg: 'infirmary' },
+    { speaker: '郭梓成', text: '（突然正经）开个玩笑啦。', bg: 'infirmary' },
+    { speaker: '郭梓成', text: '不过说真的——我很期待跟你交手看看。SSS 对 S，应该会很有趣吧？', bg: 'infirmary' },
+];
+
+// Scene: 任家熠登场
+scenes['ch1_ryjy'] = [
+    { speaker: '旁白', text: '星辰学院最深处——禁书库。', bg: 'library' },
+    { speaker: '旁白', text: '尘封千年的古籍陈列在石质书架上，空气中弥漫着古老羊皮纸和檀香混合的气味。', bg: 'library' },
+    { speaker: '旁白', text: '一本无人触碰的古籍突然自动翻开。泛黄的书页上浮现出一行发光的古老文字。', bg: 'library' },
+    { speaker: '旁白', text: '"当虚空之主觉醒，时空之门的封印将松动。异界的守望者——时空间之女——将循着裂隙降临此世。"', bg: 'library' },
+    { speaker: '旁白', text: '书页边缘的空间开始微微扭曲。空气像被投入石子的水面般泛起涟漪。', bg: 'library' },
+    { speaker: '旁白', text: '一只手从虚空中伸了出来。纤细、苍白，指尖泛着淡淡的星光。', bg: 'library' },
+    { speaker: '旁白', text: '一个身穿古风长裙的黑发少女，从空间的裂隙中悄然踏出。', bg: 'library', cg: 'cg5_rift_visitor' },
+    { speaker: '旁白', text: '裙摆轻拂过积满灰尘的石板地面。她抬起那双映着星辰的眼眸，望向远方。', bg: 'library' },
+    { speaker: '任家熠', text: '……终于，找到了。', bg: 'library' },
+    { speaker: '任家熠', text: '这里的空气……与我们那个世界不同。但空间的味道是一样的。他的味道。', bg: 'library' },
+    { speaker: '旁白', text: '她的瞳孔深处闪烁着旋转的星云——和张聃轩觉醒时一模一样的光芒。', bg: 'library' },
+    { speaker: '任家熠', text: '千年之约，今日终至。虚空之主……', bg: 'library' },
+    { speaker: '任家熠', text: '你可还记得……我们在时间尽头许下的约定？', bg: 'library' },
+    { speaker: '旁白', text: '禁书库中，被她触碰过的每一本书都开始发光。', bg: 'library' },
+    { speaker: '旁白', text: '像是沉睡了千年的记忆，终于等到了被唤醒的时刻。', bg: 'library' },
+];
+
+// Scene: 尾声
+scenes['ch1_ending'] = [
+    { speaker: '旁白', text: '张聃轩从病床上坐起来，望向窗外的天空。', bg: 'infirmary' },
+    { speaker: '旁白', text: '天空重新恢复了平静的蓝色。但张聃轩知道——那只是假象。', bg: 'infirmary' },
+    { speaker: '旁白', text: '他的瞳孔深处，银白色的光芒仍未完全消散。', bg: 'infirmary' },
+    { speaker: '旁白', text: '他感受得到——空间在他的指尖流淌，像最温顺的水流，也像最狂暴的海啸。', bg: 'infirmary' },
+    { speaker: '旁白', text: '只需要一个念头，他就能撕裂空间，跨越千里。', bg: 'infirmary' },
+    { speaker: '旁白', text: '但力量越大，危险越大。', bg: 'infirmary' },
+    { speaker: '旁白', text: '暗影议会的杀手在暗中潜伏。星辰学院既是庇护所，也是战场。', bg: 'infirmary' },
+    { speaker: '旁白', text: '而在这座学院里等待他的——是严苛的训练、复杂的羁绊，以及一个跨越千年的秘密。', bg: 'city_view' },
+    { speaker: '旁白', text: '聿景鹭的青梅竹马之谊。高梦抒的暗中注视。', bg: 'city_view' },
+    { speaker: '旁白', text: '郭梓成的率真挑战。以及任家熠那个让人捉摸不透的约定。', bg: 'city_view' },
+    { speaker: '旁白', text: '「张聃轩的奇妙冒险」——现在，正式拉开帷幕。', bg: 'title' },
+    { speaker: '旁白', text: '——第一章·觉醒·天地异象·完——', bg: 'title' },
+];
+
+// ============================================================
+// 第二章：星辰学院
+// ============================================================
+
+// Scene: 校门口 — 聿景鹭重逢
+scenes['ch2_gate'] = [
+    { speaker: '旁白', text: '三天后。星辰学院正门前。', bg: 'classroom' },
+    { speaker: '旁白', text: '张聃轩仰望着二十米高的纯白石柱，上面镌刻的历代SS级异能者名字在晨光下闪烁着微光。广场中央的蓝色水晶悬浮旋转——没有任何外力支撑。', bg: 'classroom' },
+    { speaker: '旁白', text: '周围的学生们穿梭往来。有人踩着火焰飞行，有人肩头趴着影子构成的猫，有人身边环绕着旋转的冰晶。这里的一切都在提醒他——你已经来到了另一个世界。', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '你也来了。看来以后还是同学。', bg: 'classroom' },
+    { speaker: '旁白', text: '聿景鹭从身后走来，手里拿着同样的入学通知书。她的提前招生面试在三天前被张聃轩的觉醒打断——但学院直接录取了她。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '嗯。那天……谢谢你冲进来。', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '别自作多情。我只是刚好路过你们班。', bg: 'classroom' },
+];
+
+// Choice: 聿景鹭互动
+scenes['ch2_gate_choice'] = [
+    { speaker: '旁白', text: '她嘴上这么说，但张聃轩清楚地记得——冰墙碎裂时她一步都没有退。', bg: 'classroom' },
+];
+
+// ===== 暧昧场景：天台独处·聿景鹭 =====
+scenes['ch2_rooftop_yujinglu'] = [
+    { speaker: '旁白', text: '傍晚。开学典礼前。张聃轩在教学楼天台找到了聿景鹭——她从高中起就喜欢一个人待在这里。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '……你怎么知道这里。', bg: 'rooftop' },
+    { speaker: '张聃轩', text: '高中三年，每次你消失不见，最后都在天台。', bg: 'rooftop' },
+    { speaker: '旁白', text: '夕阳把她黑色的长发染成了金红色。聿景鹭转过头——难得的，她没有立刻怼回来。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '你观察得还挺仔细的嘛。', bg: 'rooftop' },
+    { speaker: '张聃轩', text: '因为你每次消失，都是在帮别人之后。帮完就自己躲起来——不想让别人看到你累的样子。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '（耳根微红）……少在那自作聪明。', bg: 'rooftop' },
+];
+
+scenes['ch2_rooftop_ylu_choice'] = [
+    { speaker: '旁白', text: '晚风穿过天台。她站得离你很近——近到能闻到她头发上淡淡的薄荷味。', bg: 'rooftop' },
+];
+
+scenes['ch2_rooftop_ylu_a'] = [
+    { speaker: '张聃轩', text: '以后累了不用躲。我的空间异能可以一秒把我们传送到任何地方——包括天台。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '（愣了一下，然后转过头去）谁要跟你一起传送。', bg: 'rooftop' },
+    { speaker: '旁白', text: '但她转过去之前——张聃轩看到了。她嘴角上扬的弧度。', bg: 'rooftop' },
+];
+scenes['ch2_rooftop_ylu_b'] = [
+    { speaker: '张聃轩', text: '那天在教室里——你冲进来的时候，是我这辈子见过的最勇敢的事。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '（沉默了很久）……我只是不想看你去死而已。笨蛋。', bg: 'rooftop' },
+    { speaker: '旁白', text: '她用手指戳了一下他的额头。动作很轻——比冰锥轻了一万倍。', bg: 'rooftop' },
+];
+scenes['ch2_rooftop_ylu_c'] = [
+    { speaker: '张聃轩', text: '（没有说话，只是站在她旁边一起看夕阳）', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '（过了一会儿，用几乎听不到的声音）……谢谢。', bg: 'rooftop' },
+    { speaker: '旁白', text: '两个字。但对她来说——已经比一百句话都重了。', bg: 'rooftop' },
+];
+
+// Scene: 开学典礼
+scenes['ch2_ceremony'] = [
+    { speaker: '旁白', text: '中心广场。秦破军站在悬浮水晶下方，声音不需要扩音器就清晰地传遍全场。', bg: 'academy_gate' },
+    { speaker: '秦破军', text: '欢迎来到星辰学院。你们是从全国六千万同龄人中挑选出来的异能者。', bg: 'classroom' },
+    { speaker: '秦破军', text: '三周后，一年一度的「试炼会」将正式开启。所有新生必须参加。', bg: 'classroom' },
+    { speaker: '秦破军', text: '另外——学院内随时可以互相挑战。训练场、走廊、食堂。只要双方同意，任何地方都是战场。强者是在千百次对战中淬炼出来的。', bg: 'classroom' },
+    { speaker: '旁白', text: '话音刚落，一个高大的二年级生穿过人群，径直走到张聃轩面前。', bg: 'classroom' },
+    { speaker: '赵猛', text: '你就是那个SSS级新生？看起来不怎么样嘛。要不要来一场入学欢迎赛？让学长教教你什么叫实力差距。', bg: 'classroom' },
+];
+
+// Choice: 赵猛
+scenes['ch2_zhao_choice'] = [
+    { speaker: '旁白', text: '周围的人纷纷停下脚步，目光聚焦在张聃轩身上。', bg: 'classroom' },
+];
+
+// After battle or skip
+scenes['ch2_zhao_win'] = [
+    { speaker: '旁白', text: '全场哗然。一个刚觉醒三天的新生，居然正面击败了二年级的B级异能者。', bg: 'classroom' },
+    { speaker: '赵猛', text: '（捂着胸口，咧嘴笑）……有意思。SSS级果然不是吹的。下次我会赢回来。', bg: 'classroom' },
+    { speaker: '秦破军', text: '（远远地看着，微微点头）', bg: 'classroom' },
+];
+scenes['ch2_zhao_lose'] = [
+    { speaker: '赵猛', text: '（大笑）SSS级就这？不过你胆量不错，我欣赏你。好好练吧，小子。', bg: 'classroom' },
+    { speaker: '旁白', text: '虽然输了，但围观的学生们眼中并没有轻蔑——敢接受越级挑战本身就需要勇气。', bg: 'classroom' },
+];
+scenes['ch2_zhao_skip'] = [
+    { speaker: '张聃轩', text: '今天开学，改天再打。', bg: 'classroom' },
+    { speaker: '赵猛', text: '哈，行。我记住你了，SSS级。', bg: 'classroom' },
+];
+
+// Scene: 宿舍 — 陈浩
+scenes['ch2_dorm'] = [
+    { speaker: '旁白', text: '宿舍是双人间。张聃轩推开房门——', bg: 'dormitory' },
+    { speaker: '陈浩', text: '老张！！！', bg: 'classroom' },
+    { speaker: '旁白', text: '陈浩扔掉行李扑过来一个熊抱。他身上穿着印着"星辰学院后勤部"字样的T恤。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '你怎么也在这？你不是没有觉醒异能吗？', bg: 'classroom' },
+    { speaker: '陈浩', text: '嘿嘿，学院说我是"潜在觉醒者"——而且我觉醒了一个超实用的异能！', bg: 'classroom' },
+    { speaker: '旁白', text: '陈浩掏出一个苹果放在桌上，伸手一点。苹果表面浮现微光。张聃轩咬了一口——味道浓郁了十倍，咽下去后身体的疲惫感明显消退了一截。', bg: 'classroom' },
+    { speaker: '陈浩', text: '味觉强化与营养增幅！评级只有E级，但院长说——战场上最好的辅助之一就是后勤！', bg: 'classroom' },
+    { speaker: '张聃轩', text: '……所以你是来当厨师的。', bg: 'classroom' },
+    { speaker: '陈浩', text: '炊事兵也是兵！对了老张，陪我练练？我想测试战斗餐的效果——', bg: 'classroom' },
+];
+
+// Choice: 陈浩切磋
+scenes['ch2_chen_choice'] = [
+    { speaker: '旁白', text: '陈浩摩拳擦掌地从背包里掏出一块发光的饼干塞进嘴里。', bg: 'classroom' },
+];
+
+// Scene: 走廊夜遇高梦抒
+scenes['ch2_corridor_night'] = [
+    { speaker: '旁白', text: '当晚。走廊里只剩下几盏幽蓝色的灵力灯。', bg: 'corridor' },
+    { speaker: '旁白', text: '张聃轩在走廊尽头看到一个身影——高梦抒，深色制服，手中抱着厚重的《暗系异能基础理论》。', bg: 'corridor' },
+    { speaker: '张聃轩', text: '那天在走廊……是你出手让我停下来的吧。谢谢。', bg: 'corridor' },
+    { speaker: '高梦抒', text: '……我只是执行任务。不是帮你。', bg: 'corridor' },
+];
+
+// Choice: 高梦抒
+scenes['ch2_gms_choice'] = [
+    { speaker: '旁白', text: '她侧身想要绕过去，但脚步比平时慢了半拍。', bg: 'corridor' },
+];
+
+scenes['ch2_gms_fight_win'] = [
+    { speaker: '高梦抒', text: '……你比我想的强。', bg: 'corridor' },
+    { speaker: '旁白', text: '她抬起头看了张聃轩一眼。那双琥珀色的眼睛里——闪过一丝极短暂的惊讶，然后又归于平静。', bg: 'corridor' },
+];
+scenes['ch2_gms_fight_lose'] = [
+    { speaker: '高梦抒', text: 'SSS级现在还不够。但你有潜力。', bg: 'corridor' },
+    { speaker: '旁白', text: '她说这句话时语气依旧冷淡。但走之前脚步顿了一下——像是在记住了什么。', bg: 'corridor' },
+];
+
+// Scene: 演武场修炼
+scenes['ch2_training'] = [
+    { speaker: '旁白', text: '第二天。演武场。', bg: 'training_ground' },
+    { speaker: '旁白', text: '导师叶澜——三十多岁，A级空间系，全国为数不多能指导空间系学员的人。她站在场地中央，身边悬浮着十个金属球。', bg: 'classroom' },
+    { speaker: '叶澜', text: '张聃轩。你的情况很特殊。SSS级代表的是潜力的天花板，不是实力的天花板。现在的你就像一个拥有核弹按钮的婴儿——知道按哪里，但不知道按下去会发生什么。', bg: 'classroom' },
+    { speaker: '叶澜', text: '第一课：控制空间位移。把物体从A点瞬移到B点。瞬移的距离越远，消耗越大。瞬移你自己——消耗是物体的十倍。', bg: 'classroom' },
+    { speaker: '旁白', text: '张聃轩举起手。空间中的金色丝线比觉醒时更加清晰——他可以"看到"每一个原子的位置。', bg: 'classroom' },
+    { speaker: '旁白', text: '他选中一个金属球。球消失了——然后出现在五十米外的教学楼屋顶上，砸碎了一片瓦。', bg: 'classroom' },
+    { speaker: '叶澜', text: '……好吧，至少方向是对的。继续。', bg: 'classroom' },
+    { speaker: '旁白', text: '训练结束后，郭梓成蹦蹦跳跳地出现在演武场边。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '嘿！张聃轩！我看你练了半天了——实战才是最好的训练！来打一场吧！', bg: 'classroom' },
+];
+
+// Choice: 郭梓成切磋
+scenes['ch2_gzc_choice'] = [
+    { speaker: '旁白', text: '郭梓成摊开手掌，一柄由纯粹光能凝聚的短剑在她掌心成型，照亮了她灿烂的笑容。', bg: 'classroom' },
+];
+
+scenes['ch2_gzc_win'] = [
+    { speaker: '郭梓成', text: '哇！你还真有两下子！', bg: 'classroom' },
+    { speaker: '旁白', text: '郭梓成揉了揉被空间冲拳打中的胳膊，脸上的笑容却比刚才更灿烂了。', bg: 'classroom' },
+];
+scenes['ch2_gzc_lose'] = [
+    { speaker: '郭梓成', text: '哈哈，我的光刃还没认真呢～再来再来！打到赢为止！', bg: 'classroom' },
+    { speaker: '旁白', text: '她对胜负毫不在意，眼中的光芒显示的只有纯粹的快乐——和战斗的渴望。', bg: 'classroom' },
+];
+
+// Scene: 林墨挑战
+scenes['ch2_linmo'] = [
+    { speaker: '旁白', text: '郭梓成刚走，一个戴着眼镜的二年级生走了过来。', bg: 'classroom' },
+    { speaker: '林墨', text: '打扰一下。我是战术分析部的林墨。听说你是SSS级，方便切磋一场吗？我想收集战斗数据。', bg: 'classroom' },
+];
+
+scenes['ch2_linmo_win'] = [
+    { speaker: '林墨', text: '（推眼镜）很有意思……SSS级的成长曲线比我预估的快30%。感谢配合。', bg: 'classroom' },
+];
+scenes['ch2_linmo_lose'] = [
+    { speaker: '林墨', text: '（推眼镜）初期数据已记录。期待你升级后再测一次。', bg: 'classroom' },
+];
+
+// Scene: 叶澜教学战
+scenes['ch2_yelan'] = [
+    { speaker: '叶澜', text: '张聃轩——和我打一场。不需要赢。但我需要你在实战中感受一下——真正的空间系异能者是怎么战斗的。', bg: 'classroom' },
+];
+
+scenes['ch2_yelan_after'] = [
+    { speaker: '叶澜', text: '感受到差距了吗？很好。差距就是你的成长空间。你现在需要多实战——去训练场找同学切磋吧。', bg: 'classroom' },
+    { speaker: '旁白', text: '虽然输了，但张聃轩感觉到自己空间感知的精度明显提升了——被高手碾压也是一种学习。', bg: 'classroom' },
+];
+
+// Scene: 暗系课堂
+scenes['ch2_dark_class'] = [
+    { speaker: '旁白', text: '暗系训练室位于学院地下二层。常年不见阳光——这是为了让暗系异能保持最佳状态。', bg: 'underground' },
+    { speaker: '旁白', text: '幽蓝灵力灯是唯一光源。五个暗系学员站在阴影中，高梦抒离其他人有些远，面无表情地看着训练假人。', bg: 'underground' },
+    { speaker: '叶澜', text: '今天跨系联合训练。两人一组——空间系负责传送假人到指定位置，暗系负责在传送瞬间命中目标。考验的是配合。', bg: 'underground' },
+    { speaker: '旁白', text: '分组名单：张聃轩和高梦抒一组。她看了他一眼——没有表情，但也没有像对其他组员那样拒绝。', bg: 'underground' },
+    { speaker: '张聃轩', text: '合作愉快。', bg: 'underground' },
+    { speaker: '高梦抒', text: '……我负责攻击。你传送。', bg: 'underground' },
+    { speaker: '旁白', text: '训练开始。六个暗影假人从地底升起，高速不规则移动。', bg: 'underground' },
+    { speaker: '旁白', text: '张聃轩凝神——假人瞬移出现在靶心，同一瞬间，高梦抒的暗影箭矢精准贯穿假人头部。时机完美。', bg: 'underground' },
+    { speaker: '叶澜', text: '漂亮！从假人消失到暗箭命中，间隔不到零点一秒——这已经是职业级配合了。', bg: 'underground' },
+    { speaker: '高梦抒', text: '（低声）你的空间感知，很强。', bg: 'underground' },
+];
+
+// Choice: 高梦抒对话
+scenes['ch2_gms2_choice'] = [
+    { speaker: '旁白', text: '高梦抒收回手。在幽蓝的光线下，她的表情比平时柔和了一些——虽然只有一点点。', bg: 'underground' },
+    { speaker: '张聃轩', text: '你的反应速度更快。', bg: 'underground' },
+];
+
+// ===== 暧昧场景：食堂修罗场 =====
+scenes['ch2_cafeteria'] = [
+    { speaker: '旁白', text: '午饭时间。学院食堂。', bg: 'dormitory' },
+    { speaker: '旁白', text: '张聃轩端着一碗拉面正找座位。然后他看到了两个人在向他招手——聿景鹭坐在左边靠窗的位置，郭梓成坐在右边正中间。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '张聃轩！这边这边！我给你占了位子！', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '（没有说话，只是把对面的椅子往外推了推——意味很明显）', bg: 'classroom' },
+    { speaker: '旁白', text: '更微妙的是——高梦抒恰好端着餐盘从中间走过。她看了张聃轩一眼，然后迅速移开目光。但她的脚步明显放慢了。', bg: 'classroom' },
+];
+
+scenes['ch2_cafeteria_choice'] = [
+    { speaker: '旁白', text: '食堂突然变得很安静。或者说——是张聃轩觉得周围的声音都不重要了。', bg: 'classroom' },
+];
+
+scenes['ch2_cafeteria_ylu'] = [
+    { speaker: '旁白', text: '张聃轩端着拉面坐到聿景鹭对面。她看起来没什么表情——但筷子夹菜的动作比平时轻快了一些。', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '（低头吃饭）……这家拉面还不错。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '你就是在等我推荐菜单吧。', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '（耳根微红）少废话。吃你的面。', bg: 'classroom' },
+    { speaker: '旁白', text: '远处的郭梓成撇了撇嘴，把一整块炸猪排塞进嘴里——然后被烫得直扇风。高梦抒在角落里独自坐下，面无表情地戳着盘子里的蔬菜。', bg: 'classroom' },
+];
+scenes['ch2_cafeteria_gzc'] = [
+    { speaker: '旁白', text: '张聃轩坐到郭梓成对面。她立刻把桌上的菜全推了过来。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '这个炸猪排超级好吃！还有这个布丁——我特地留了一份给你！', bg: 'classroom' },
+    { speaker: '张聃轩', text: '你这是把我当猪喂吗。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（灿烂地笑）养肥了才有力气跟我打架啊！而且——你太瘦了。多吃点。', bg: 'classroom' },
+    { speaker: '旁白', text: '她说最后一句的时候，声音忽然变得很轻——轻到像是怕被风吹走。远处的聿景鹭筷子顿了一下，然后若无其事地继续吃面。高梦抒起身离开了食堂。', bg: 'classroom' },
+];
+scenes['ch2_cafeteria_gms'] = [
+    { speaker: '旁白', text: '高梦抒已经快走到食堂门口了。张聃轩追上去——手里多拿了一盒布丁。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '你还没吃饭。这个给你。', bg: 'classroom' },
+    { speaker: '高梦抒', text: '（停顿，没有回头）……为什么。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '因为你想一个人待着。但一个人待久了——也需要有人送饭的吧。', bg: 'classroom' },
+    { speaker: '高梦抒', text: '（接过布丁，指尖碰到他的手指时微微颤了一下）……蠢死了。', bg: 'classroom' },
+    { speaker: '旁白', text: '她快步走开了。但布丁被她紧紧攥在手里——没有丢进垃圾桶。远处的聿景鹭和郭梓成同时收回了视线。食堂恢复了喧闹。', bg: 'classroom' },
+];
+
+// ===== 暧昧场景：郭梓成夜训 =====
+scenes['ch2_gzc_night_train'] = [
+    { speaker: '旁白', text: '深夜。演武场空无一人，只有灵力灯的微光照亮场地中央。郭梓成一个人在那里挥着光剑。', bg: 'training_ground' },
+    { speaker: '张聃轩', text: '这么晚还练？', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（回头，眼睛亮起来）张聃轩！你怎么来了？', bg: 'classroom' },
+    { speaker: '张聃轩', text: '路过看到灯还亮着。你呢——为什么这么拼？你是院长的孙女，S级光系，资源不差。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（光剑消散，低头踢了踢地上的石子）就是因为是院长的孙女……才更不想靠爷爷。S级是天赋，不是努力。如果我不比任何人都努力，那S级就只是一个标签。', bg: 'classroom' },
+    { speaker: '旁白', text: '她抬起头。没有了平时的嬉笑，月光下的郭梓成看起来完全是另一个人——认真、倔强、带着一点孤独。', bg: 'classroom' },
+];
+
+scenes['ch2_gzc_night_choice'] = [
+    { speaker: '郭梓成', text: '（忽然笑了）你干嘛用那种眼神看我。', bg: 'classroom' },
+];
+
+scenes['ch2_gzc_night_a'] = [
+    { speaker: '张聃轩', text: '觉得你很好看。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（整个人凝固了两秒）……你、你说什么？！', bg: 'classroom' },
+    { speaker: '张聃轩', text: '我说的是认真的那个你。平时笑嘻嘻的郭梓成也很好——但现在这个认真的你，更好。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（脸涨得通红，光剑不小心又弹了出来差点戳到自己）笨、笨蛋！突然说这么奇怪的话！再来打过！这次我不会手下留情了！', bg: 'classroom' },
+    { speaker: '旁白', text: '她的光剑比平时亮了至少两倍。那张通红的脸在光芒中格外显眼。', bg: 'classroom' },
+];
+scenes['ch2_gzc_night_b'] = [
+    { speaker: '张聃轩', text: '那就一起练吧。我也需要变强。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（用力点头）嗯！来——让我看看SSS级在深夜档会不会比白天厉害！', bg: 'classroom' },
+    { speaker: '旁白', text: '光剑重新在她掌心凝聚。月光下两个人开始了没有观众的比试——只有夜风在记录这场较量。', bg: 'classroom' },
+];
+
+// ===== 暧昧场景：任家熠星空 =====
+scenes['ch2_ryjy_stars'] = [
+    { speaker: '旁白', text: '禁书库的试炼结束后。任家熠带着张聃轩来到学院最高的塔楼顶上。从这里能看到整片星空——比任何地方都清晰。', bg: 'city_view' },
+    { speaker: '任家熠', text: '你看——那颗最亮的星星。在我们时空间之民的语言里，它的名字叫"归途"。', bg: 'city_view' },
+    { speaker: '张聃轩', text: '归途……你还能回去吗？回到你原来的世界。', bg: 'city_view' },
+    { speaker: '任家熠', text: '（轻轻摇头）那个世界已经不存在了。在时间线上被抹去了。三千年来，我一直在不同的时空缝隙中漂流——直到你的觉醒。你的空间波动就像一个灯塔，把我从虚空中拉了回来。', bg: 'city_view' },
+];
+
+scenes['ch2_ryjy_stars_choice'] = [
+    { speaker: '旁白', text: '她仰头望着那颗叫"归途"的星。那双映着星云的瞳孔里——第一次流露出了脆弱。', bg: 'city_view' },
+];
+
+scenes['ch2_ryjy_stars_a'] = [
+    { speaker: '张聃轩', text: '（伸出手，握住她的手）那以后这里就是你的归途。', bg: 'city_view' },
+    { speaker: '任家熠', text: '（手指微微一颤，然后慢慢收紧了回握）……这句话。三千年前，他也说过。一模一样的话。', bg: 'city_view' },
+    { speaker: '旁白', text: '她没有哭。但星光在她眼睛里碎裂成了千万片。那是三千年的孤独——在一个人握住她手的瞬间，终于有了归处。', bg: 'city_view' },
+];
+scenes['ch2_ryjy_stars_b'] = [
+    { speaker: '张聃轩', text: '那就不再漂流了。星辰学院——这里有很多人。虽然比不上跨越三千年的约定，但至少，你不用再一个人了。', bg: 'city_view' },
+    { speaker: '任家熠', text: '（转过头看着张聃轩，嘴角浮现一个很轻很轻的微笑）谢谢你。不是以虚空之主的身份——是以张聃轩的身份。', bg: 'city_view' },
+    { speaker: '旁白', text: '夜空中的"归途"似乎比刚才更亮了一些。也许只是错觉。也许不是。', bg: 'city_view' },
+];
+
+// ===== 暧昧场景：决战前夜·告白 =====
+scenes['ch2_night_before_final'] = [
+    { speaker: '旁白', text: '决赛日前夜。张聃轩独自站在天台——但今晚的天台不是空荡荡的。', bg: 'rooftop' },
+    { speaker: '旁白', text: '脚步声从身后传来。不止一个人。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '明天就是决赛了。你怎么还在这里发呆。', bg: 'rooftop' },
+    { speaker: '郭梓成', text: '就是！我们都来找你了！', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '（靠在门边，没有说话，但手里拿着的是一罐热咖啡）', bg: 'rooftop' },
+    { speaker: '任家熠', text: '（倚在月光下，星瞳微弯）大战在即——你心里有什么想说的吗？', bg: 'rooftop' },
+];
+
+scenes['ch2_night_before_choice'] = [
+    { speaker: '旁白', text: '四个人。四种眼神——傲娇的担心、灿烂的信任、沉默的支持、星光的守望。', bg: 'rooftop' },
+];
+
+scenes['ch2_night_ylu'] = [
+    { speaker: '张聃轩', text: '（看向聿景鹭）从高中到星辰学院——你一直都在。明天之后，也继续在吧。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '（别过脸去，冰晶在指尖无意识地凝结又融化）……笨蛋。不用你说我也会在。一直都是。', bg: 'rooftop' },
+    { speaker: '旁白', text: '冰晶在月光下折射出七彩的光——那是她的冰系异能第一次不受控制地泄露情绪。', bg: 'rooftop' },
+];
+scenes['ch2_night_gzc'] = [
+    { speaker: '张聃轩', text: '（看向郭梓成）明天赢了之后——再跟我打一场。不准放水。', bg: 'rooftop' },
+    { speaker: '郭梓成', text: '（眼眶微红，但笑容灿烂）说好了！谁放水谁是小狗！', bg: 'rooftop' },
+    { speaker: '旁白', text: '她伸出手——小指勾住张聃轩的小指。那是她小时候和爷爷约定的方式。', bg: 'rooftop' },
+];
+scenes['ch2_night_gms'] = [
+    { speaker: '张聃轩', text: '（看向高梦抒）明天的战斗结束后——你不用再当卧底了。做你自己就好。', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '（沉默了很久。然后递过那罐咖啡）……趁热喝。', bg: 'rooftop' },
+    { speaker: '旁白', text: '咖啡罐是温的。她大概在走廊里暖了很久——才决定推开天台的门。', bg: 'rooftop' },
+];
+scenes['ch2_night_ryjy'] = [
+    { speaker: '张聃轩', text: '（看向任家熠）三千年前的约定——我会完成。不是因为预言之类的东西。是因为我想。', bg: 'rooftop' },
+    { speaker: '任家熠', text: '（微笑着垂下眼睫）……这是我等了三千年，最想听到的一句话。', bg: 'rooftop' },
+    { speaker: '旁白', text: '她伸出手，指尖在虚空中画了一个古老的符文。那是时空间之民表达"相信"的方式。', bg: 'rooftop' },
+];
+scenes['ch2_night_all'] = [
+    { speaker: '张聃轩', text: '（看向所有人）明天不是一个人的战斗。是所有人的。', bg: 'rooftop' },
+    { speaker: '聿景鹭', text: '哼。算你会说话。', bg: 'rooftop' },
+    { speaker: '郭梓成', text: '耶！五人战队！', bg: 'rooftop' },
+    { speaker: '高梦抒', text: '（轻声）……嗯。', bg: 'rooftop' },
+    { speaker: '任家熠', text: '（微笑）这就是你比历代虚空之主都强的地方。', bg: 'rooftop' },
+    { speaker: '旁白', text: '五个人在天台上站成一排。星辰在他们头顶排成了从未有过的图案——像在见证什么。', bg: 'rooftop' },
+];
+
+// Scene: 预选赛开幕
+scenes['ch2_prelim_intro'] = [
+    { speaker: '旁白', text: '三周后。大竞技场。', bg: 'arena' },
+    { speaker: '旁白', text: '椭圆形竞技场四周是层层叠叠的观众席。十二面巨大的灵力显示屏悬浮在空中，实时转播每一场比赛。', bg: 'classroom' },
+    { speaker: '秦破军', text: '试炼会分为三个阶段——预选赛、正赛、决赛。预选赛每人随机抽取五场对战，胜一场积一分。积分前十六名进入正赛。', bg: 'classroom' },
+    { speaker: '秦破军', text: '今年新增团队赛。每位学员可邀请一到两位同伴组队参赛。团队赛积分单独计算。', bg: 'classroom' },
+    { speaker: '旁白', text: '灵力显示屏上开始滚动对阵表。张聃轩的第一场对手——王烈，C级土系。', bg: 'classroom' },
+];
+
+// Scene: 预选赛1-王烈
+scenes['ch2_prelim1'] = [
+    { speaker: '旁白', text: '第一场预选赛。对手王烈以防御著称——他的岩壁技能可以让伤害减半。', bg: 'classroom' },
+];
+
+scenes['ch2_prelim1_win'] = [
+    { speaker: '旁白', text: '空间冲拳无视了部分防御，一击破开岩壁。王烈苦笑认输。首胜到手。', bg: 'classroom' },
+];
+scenes['ch2_prelim1_lose'] = [
+    { speaker: '旁白', text: '王烈的防御太厚了。空间冲拳打不穿岩壁——被拖入消耗战后落败。', bg: 'classroom' },
+];
+
+// Scene: 预选赛2-苏晴
+scenes['ch2_prelim2'] = [
+    { speaker: '旁白', text: '第二场对手苏晴，B级水系。以回复能力著称——拖得越久越不利。', bg: 'classroom' },
+];
+
+// Scene: 预选赛3-铁山
+scenes['ch2_prelim3'] = [
+    { speaker: '旁白', text: '第三场对手铁山，A级力量系。一拳可以打出四十点伤害——但他的HP极低。', bg: 'classroom' },
+];
+
+// Scene: 预选赛4-柳如烟
+scenes['ch2_prelim4'] = [
+    { speaker: '旁白', text: '第四场对手柳如烟，B级毒系。她的毒雾会让对手每回合持续扣血。', bg: 'classroom' },
+];
+
+// Scene: 预选赛5-韩锋
+scenes['ch2_prelim5'] = [
+    { speaker: '旁白', text: '第五场——也是最后一场预选赛。对手韩锋，A级风系，以速度著称。', bg: 'classroom' },
+];
+
+scenes['ch2_prelim_done'] = [
+    { speaker: '旁白', text: '预选赛结束。灵力显示屏上公布了积分排名——你进入了正赛。', bg: 'arena' },
+    { speaker: '旁白', text: '与此同时，张聃轩注意到一个细节——在观众席最上方，有一个穿着深色斗篷的身影。那人一直在看你。', bg: 'classroom' },
+];
+
+// Scene: 禁书库 — 任家熠
+scenes['ch2_library'] = [
+    { speaker: '旁白', text: '深夜。一阵奇异的空间波动将张聃轩从梦中唤醒。', bg: 'library' },
+    { speaker: '旁白', text: '他循着波动来到禁书库。石门上镌刻着一只睁开的眼睛徽记——门内传来熟悉的空间共振。', bg: 'library' },
+    { speaker: '任家熠', text: '门外的虚空之主——进来吧。我知道你在那里。', bg: 'library' },
+    { speaker: '旁白', text: '石门自动打开。任家熠坐在禁书库中央，周围的古书像活了一样悬浮在她身边。书页自动翻动，文字从中飘出，在她周围形成一圈旋转的光带。', bg: 'library', cg: 'cg9_forbidden_library' },
+    { speaker: '张聃轩', text: '你到底是谁？从哪里来的？', bg: 'library' },
+    { speaker: '任家熠', text: '我来自一个已经不存在的世界。三千年前，一位虚空之主帮助我的族人平息了一场足以毁灭所有时间线的灾难。他与我族立了一个约定——当新的虚空之主觉醒，时空间之民的后裔将前来辅佐他。', bg: 'library' },
+    { speaker: '任家熠', text: '我的名字是任家熠。从今天起——我将在你身边，见证你的每一个选择。', bg: 'library' },
+];
+
+// Choice: 任家熠
+scenes['ch2_ryjy_choice'] = [
+    { speaker: '旁白', text: '她说出这句话时，环绕她的光带短暂地变成了和张聃轩瞳孔一样的银白色。', bg: 'library' },
+];
+
+// Scene: 任家熠试炼
+scenes['ch2_ryjy_trial'] = [
+    { speaker: '任家熠', text: '在正式履行约定之前——我需要验证一件事。和我打一场吧。不是用力量，而是用心。', bg: 'library' },
+];
+
+scenes['ch2_ryjy_trial_win'] = [
+    { speaker: '任家熠', text: '你确实是他预言中的那个人。', bg: 'library' },
+    { speaker: '旁白', text: '她眼中的星辰旋转加速——像是在确认某种古老的预言终于应验。', bg: 'library' },
+];
+scenes['ch2_ryjy_trial_lose'] = [
+    { speaker: '任家熠', text: '潜力足够，还需时间。我会等你。', bg: 'library' },
+    { speaker: '旁白', text: '她伸出手，指尖触碰到张聃轩的手背——很冰，但很稳。', bg: 'library' },
+];
+
+// Scene: 组队选择
+scenes['ch2_team_choice'] = [
+    { speaker: '旁白', text: '预选赛结束后，选手休息区。', bg: 'training_ground' },
+    { speaker: '聿景鹭', text: '张聃轩。团队赛——我想邀请你组队。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '（从另一边冒出来）诶！我先看中他的！张聃轩跟我组队！', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '……明明是我先开口的。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '这种事应该让本人选才对吧！', bg: 'classroom', cg: 'cg10_team_choice' },
+];
+
+// Scene: 团队训练
+scenes['ch2_team_train'] = [
+    { speaker: '旁白', text: '组队完成。团队训练场上，训练假人从四面八方涌来。队友并肩作战。', bg: 'training_ground' },
+];
+
+// Scene: 地下通道 — 高梦抒坦白
+scenes['ch2_underground'] = [
+    { speaker: '旁白', text: '试炼会第三天夜。学院地下旧通道。', bg: 'underground' },
+    { speaker: '旁白', text: '张聃轩偶然发现高梦抒独自沿着地下通道往外走。他跟上去了。', bg: 'underground' },
+    { speaker: '张聃轩', text: '这么晚了，你去哪？', bg: 'underground' },
+    { speaker: '高梦抒', text: '（身体一僵）……你不该跟着我。', bg: 'underground' },
+    { speaker: '张聃轩', text: '你总是独来独往。但如果你有什么困难——', bg: 'underground' },
+    { speaker: '高梦抒', text: '（突然转身）你什么都不知道！暗影议会的人已经渗透进来了。试炼会的决赛日——就是他们动手的时候。', bg: 'underground' },
+    { speaker: '张聃轩', text: '……你怎么知道？', bg: 'underground' },
+    { speaker: '高梦抒', text: '（长久的沉默后）因为我就是他们安插在这里的卧底。', bg: 'underground', cg: 'cg11_underground_confession' },
+    { speaker: '高梦抒', text: '每次看到你，我身体里的暗系异能都在尖叫着让我动手。但——', bg: 'underground' },
+];
+
+// Choice: 高梦抒关键分支
+scenes['ch2_gms3_choice'] = [
+    { speaker: '旁白', text: '她的声音第一次不再冰冷。那是一种像玻璃碎裂一样脆弱的声音。', bg: 'underground' },
+];
+
+scenes['ch2_gms3_after'] = [
+    { speaker: '高梦抒', text: '三名S级暗杀者。一人混入观众，一人在竞技场地下布设了灵力炸弹，第三人是试炼会的参赛者——代号"影刃"。', bg: 'underground' },
+    { speaker: '高梦抒', text: '我帮你。但我有一个条件——如果有一天你要杀我，请你亲自动手。不要让别人来。', bg: 'underground' },
+    { speaker: '旁白', text: '地下通道里只有灵力灯的幽蓝微光。但张聃轩看到她琥珀色的眼睛里——第一次没有了冷漠。', bg: 'underground' },
+];
+
+// Scene: 情报员战斗
+scenes['ch2_spy_fight'] = [
+    { speaker: '旁白', text: '通道深处传来脚步声。两个暗影议会的情报员正在巡逻——他们比预计来得更早。', bg: 'underground' },
+    { speaker: '高梦抒', text: '（低吼）他们提前到了——', bg: 'underground' },
+];
+
+// Scene: 赛前特训
+scenes['ch2_pre_final_train'] = [
+    { speaker: '旁白', text: '秘密会议后。张聃轩召集了所有人。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '决赛日有袭击。我们需要在明天之前提升战力。来特训吧——你们谁先来？', bg: 'classroom' },
+];
+
+// Scene: 正赛 — 十六强
+scenes['ch2_round16'] = [
+    { speaker: '旁白', text: '正赛第一天。十六进八。对手是二年级B级火系学员。', bg: 'arena' },
+];
+
+// Scene: 八强 — 陆远
+scenes['ch2_quarter'] = [
+    { speaker: '旁白', text: '八进四。对手——三年级陆远，A级雷系异能者。他是去年试炼会的四强选手。', bg: 'arena' },
+    { speaker: '陆远', text: 'SSS级的新生。我很期待。来一场不留遗憾的对决吧。', bg: 'classroom' },
+];
+
+scenes['ch2_quarter_win'] = [
+    { speaker: '陆远', text: 'SSS级果然名不虚传。那个空间折叠连我的雷铠都挡不住。', bg: 'classroom' },
+    { speaker: '陆远', text: '（压低声音）小心。观众席第四排戴帽子的那个人——他的目光一直黏在你身上。不像观众。', bg: 'classroom' },
+];
+
+// Scene: 决战前分头行动
+scenes['ch2_final_split'] = [
+    { speaker: '旁白', text: '陆远的警告和之前的信息吻合。张聃轩找到所有人。', bg: 'arena' },
+    { speaker: '任家熠', text: '这座竞技场地下有一道灵力炸弹，正在倒数。大约十五分钟。', bg: 'classroom' },
+    { speaker: '高梦抒', text: '我去拆炸弹。地下结构我熟。', bg: 'classroom' },
+    { speaker: '聿景鹭', text: '观众席那个暗杀者交给我。冰封可以限制他的行动范围。', bg: 'classroom' },
+    { speaker: '郭梓成', text: '参赛者里的卧底是谁？', bg: 'classroom' },
+    { speaker: '高梦抒', text: '第三赛场的选手。代号"影刃"。S级暗系。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '我去。SSS对S——一对一，我有胜算。', bg: 'classroom' },
+];
+
+// Choice: 最终部署
+scenes['ch2_final_choice'] = [
+    { speaker: '旁白', text: '四个人在竞技场的四个角落。十五分钟后，地上汇合——或者天上。', bg: 'arena' },
+];
+
+// Scene: BOSS战 — 影刃
+scenes['ch2_boss'] = [
+    { speaker: '旁白', text: '第三赛场。影刃已经在等你了。他身材瘦削，浑身笼罩在暗影中，只有一双血红色的眼睛从黑暗中透出来。', bg: 'arena' },
+    { speaker: '影刃', text: 'SSS级空间异能者。暗影议会悬赏你的命——赏金是三座城。', bg: 'classroom' },
+    { speaker: '张聃轩', text: '那你恐怕拿不到了。', bg: 'classroom' },
+    { speaker: '影刃', text: '（冷笑）我喜欢自信的猎物。', bg: 'classroom' },
+];
+
+scenes['ch2_boss_win'] = [
+    { speaker: '旁白', text: '影刃单膝跪地，暗影铠甲碎裂脱落。空间撕裂的余波还在空气中震颤。', bg: 'arena' },
+    { speaker: '影刃', text: '……SSS。果然不是等级吓唬人的。', bg: 'classroom' },
+    { speaker: '旁白', text: '与此同时——轰——竞技场外一声闷响。不是爆炸。是灵力炸弹被拆除时发出的反向冲击波。高梦抒成功了。', bg: 'classroom' },
+    { speaker: '旁白', text: '观众席上那个戴帽子的暗杀者已经被冻成冰雕。聿景鹭站在一旁，手里还冒着冷气。', bg: 'classroom', cg: 'cg12_final_battle' },
+    { speaker: '秦破军', text: '（声如洪钟）所有人原地站立！星辰学院刚刚遭受了暗影议会的袭击。但他们——被这几位学员阻止了。', bg: 'classroom' },
+    { speaker: '旁白', text: '全场爆发出震耳欲聋的掌声。在漫天的喝彩中，张聃轩看到高梦抒从地下通道走出来——浑身灰土，脸上第一次有了笑意。', bg: 'classroom' },
+];
+
+// Scene: 尾声
+scenes['ch2_ending'] = [
+    { speaker: '旁白', text: '决赛延期。今夜，学院格外安静。', bg: 'city_view' },
+    { speaker: '旁白', text: '张聃轩独自坐在教学楼天台上。能看到整个学院——悬浮水晶在广场旋转，竞技场灯火通明为明日补赛做准备。', bg: 'city_view' },
+    { speaker: '聿景鹭', text: '我就知道你在这里。你从高中开始就喜欢往天台跑。', bg: 'city_view' },
+    { speaker: '郭梓成', text: '大家居然都来了！', bg: 'city_view' },
+    { speaker: '陈浩', text: '（端着一盘强化过的夜宵）庆功宴！干掉暗影议会的狗腿子难道不值得庆祝吗？', bg: 'city_view' },
+    { speaker: '高梦抒', text: '（靠在栏杆上，没有说话。但也没有像以前那样刻意远离）', bg: 'city_view' },
+    { speaker: '任家熠', text: '很久没有这样了——一群人在同一片星空下，只需要安静地在一起。', bg: 'city_view', cg: 'cg13_starlight_rooftop' },
+    { speaker: '张聃轩', text: '谢谢你们。', bg: 'city_view' },
+    { speaker: '聿景鹭', text: '别肉麻。', bg: 'city_view' },
+    { speaker: '郭梓成', text: '就是！明天还要打四强赛呢！', bg: 'city_view' },
+    { speaker: '任家熠', text: '我很庆幸——三千年后遇到的人是你，张聃轩。', bg: 'city_view' },
+    { speaker: '旁白', text: '夜风吹过天台。八颗星辰恰好排成一线。战斗还没有结束。但至少今晚——他们赢得了并肩作战的理由。', bg: 'city_view' },
+    { speaker: '旁白', text: '——第二章·星辰学院·完——', bg: 'title' },
+];
+
+// ==================== BRANCH DATA ====================
+// Defines where choices appear in the flow
+const branchPoints = {
+    // After 聿景鹭 enters the classroom
+    'ch1_choice_ylu': {
+        sceneKey: 'ch1_choice_ylu',
+        choices: [
+            {
+                label: '「你怎么来了？快出去，这里危险！」',
+                affection: { '聿景鹭': 3 },
+                flag: null,
+                next: 'ch1_after_choice',
+            },
+            {
+                label: '「别管我……我控制不住这股力量……」',
+                affection: { '聿景鹭': 1 },
+                flag: null,
+                next: 'ch1_after_choice',
+            },
+            {
+                label: '（沉默地低下头，拼命压制暴走的空间异能）',
+                affection: {},
+                flag: null,
+                next: 'ch1_after_choice',
+            },
+        ],
+    },
+    // Encounter with 高梦抒 in corridor
+    'ch1_gms_encounter': {
+        sceneKey: 'ch1_gms_encounter',
+        choices: [
+            {
+                label: '「你的眼神很奇怪……我们是不是在哪见过？」',
+                affection: { '高梦抒': 3 },
+                flagVal: ['gms_noticed', true],
+                next: 'ch1_infirmary',
+            },
+            {
+                label: '「你也是来看热闹的吗？」',
+                affection: { '高梦抒': -2 },
+                flag: null,
+                next: 'ch1_infirmary',
+            },
+            {
+                label: '（默默注视她的背影，没有说话）',
+                affection: { '高梦抒': 1 },
+                flag: null,
+                next: 'ch1_infirmary',
+            },
+        ],
+    },
+};
+
+// ===== Chapter 2 Branch Points =====
+// 聿景鹭校门互动
+branchPoints['ch2_gate_choice'] = { sceneKey:'ch2_gate_choice', choices:[
+    { label:'「明明是逆着人流跑过来的。」', affection:{'聿景鹭':2}, next:'ch2_rooftop_yujinglu' },
+    { label:'「好吧，以后请多指教。」', affection:{'聿景鹭':1}, next:'ch2_rooftop_yujinglu' },
+    { label:'「说起来，要不要切磋一下？」', affection:{'聿景鹭':2}, flagVal:['ch2_gate_fight',true], next:'ch2_ceremony' },
+]};
+// 天台聿景鹭
+branchPoints['ch2_rooftop_ylu_choice'] = { sceneKey:'ch2_rooftop_ylu_choice', choices:[
+    { label:'「以后累了不用躲。我可以用空间异能陪你来天台。」', affection:{'聿景鹭':3}, next:'ch2_rooftop_ylu_a' },
+    { label:'「那天你冲进来——是我见过最勇敢的事。」', affection:{'聿景鹭':5}, next:'ch2_rooftop_ylu_b' },
+    { label:'（不说话，站在她身边一起看夕阳）', affection:{'聿景鹭':2}, next:'ch2_rooftop_ylu_c' },
+]};
+// 食堂修罗场
+branchPoints['ch2_cafeteria_choice'] = { sceneKey:'ch2_cafeteria_choice', choices:[
+    { label:'坐到聿景鹭对面', affection:{'聿景鹭':3,'郭梓成':-1}, next:'ch2_cafeteria_ylu' },
+    { label:'坐到郭梓成对面', affection:{'郭梓成':3,'聿景鹭':-1}, next:'ch2_cafeteria_gzc' },
+    { label:'追上高梦抒', affection:{'高梦抒':4,'聿景鹭':-1,'郭梓成':-1}, next:'ch2_cafeteria_gms' },
+]};
+// 郭梓成夜训
+branchPoints['ch2_gzc_night_choice'] = { sceneKey:'ch2_gzc_night_choice', choices:[
+    { label:'「觉得你很好看——认真的那个你。」', affection:{'郭梓成':5}, next:'ch2_gzc_night_a' },
+    { label:'「那就一起练吧。」', affection:{'郭梓成':3}, next:'ch2_gzc_night_b' },
+]};
+// 任家熠星空
+branchPoints['ch2_ryjy_stars_choice'] = { sceneKey:'ch2_ryjy_stars_choice', choices:[
+    { label:'（握住她的手）「以后这里就是你的归途。」', affection:{'任家熠':5}, next:'ch2_ryjy_stars_a' },
+    { label:'「不用再一个人了。」', affection:{'任家熠':3}, next:'ch2_ryjy_stars_b' },
+]};
+// 决战前夜
+branchPoints['ch2_night_before_choice'] = { sceneKey:'ch2_night_before_choice', choices:[
+    { label:'对聿景鹭说……', affection:{'聿景鹭':5,'郭梓成':-1,'高梦抒':-1,'任家熠':-1}, next:'ch2_night_ylu' },
+    { label:'对郭梓成说……', affection:{'郭梓成':5,'聿景鹭':-1,'高梦抒':-1,'任家熠':-1}, next:'ch2_night_gzc' },
+    { label:'对高梦抒说……', affection:{'高梦抒':5,'郭梓成':-1,'聿景鹭':-1,'任家熠':-1}, next:'ch2_night_gms' },
+    { label:'对任家熠说……', affection:{'任家熠':5,'高梦抒':-1,'郭梓成':-1,'聿景鹭':-1}, next:'ch2_night_ryjy' },
+    { label:'「明天不是一个人的战斗。」', affection:{'聿景鹭':2,'郭梓成':2,'高梦抒':2,'任家熠':2}, next:'ch2_night_all' },
+]};
+// 赵猛挑战
+branchPoints['ch2_zhao_choice'] = { sceneKey:'ch2_zhao_choice', choices:[
+    { label:'「好啊，来吧。」→ 战斗', next:'ch2_zhao_win', battle:{key:'赵猛',party:['张聃轩'],win:'ch2_zhao_win',lose:'ch2_zhao_lose'} },
+    { label:'「今天开学，改天再打。」', next:'ch2_zhao_skip' },
+]};
+// 陈浩切磋
+branchPoints['ch2_chen_choice'] = { sceneKey:'ch2_chen_choice', choices:[
+    { label:'「行，就当消化食了。」→ 战斗', next:'ch2_corridor_night', battle:{key:'陈浩_切磋',party:['张聃轩'],win:'ch2_corridor_night',lose:'ch2_corridor_night'} },
+    { label:'「我怕一拳把你打飞。」', affection:{'陈浩':1}, next:'ch2_corridor_night' },
+]};
+// 高梦抒夜战
+branchPoints['ch2_gms_choice'] = { sceneKey:'ch2_gms_choice', choices:[
+    { label:'「你的暗系异能——实战怎么样？点到为止？」→ 战斗', affection:{'高梦抒':3}, next:'ch2_gms_fight_win', battle:{key:'高梦抒_切磋',party:['张聃轩'],win:'ch2_gms_fight_win',lose:'ch2_gms_fight_lose'} },
+    { label:'「改天吧，今天太晚了。」', next:'ch2_training' },
+    { label:'「那天出手的人，真的是你吧。」', affection:{'高梦抒':2}, next:'ch2_training' },
+]};
+// 郭梓成演武场切磋
+branchPoints['ch2_gzc_choice'] = { sceneKey:'ch2_gzc_choice', choices:[
+    { label:'「求之不得！」→ 战斗', affection:{'郭梓成':2}, next:'ch2_gzc_win', battle:{key:'郭梓成_切磋',party:['张聃轩'],win:'ch2_gzc_win',lose:'ch2_gzc_lose'} },
+    { label:'「今天累了，改天。」', next:'ch2_linmo' },
+]};
+// 林墨
+branchPoints['ch2_linmo'] = { sceneKey:'ch2_linmo', choices:[
+    { label:'「可以。」→ 战斗', next:'ch2_linmo_win', battle:{key:'林墨',party:['张聃轩'],win:'ch2_linmo_win',lose:'ch2_linmo_lose'} },
+    { label:'「我的数据可是很贵的。」', next:'ch2_yelan' },
+]};
+// 叶澜教学战
+branchPoints['ch2_yelan'] = { sceneKey:'ch2_yelan', choices:[
+    { label:'「请多指教！」→ 战斗', next:'ch2_yelan_after', battle:{key:'叶澜',party:['张聃轩'],win:'ch2_yelan_after',lose:'ch2_yelan_after'} },
+    { label:'「我还差得远……」', next:'ch2_dark_class' },
+]};
+// 高梦抒配合战后对话
+branchPoints['ch2_gms2_choice'] = { sceneKey:'ch2_gms2_choice', choices:[
+    { label:'「我们是搭档了，下次一起训练？」', affection:{'高梦抒':2}, next:'ch2_prelim_intro' },
+    { label:'挑战暗系班长 → 战斗', next:'ch2_prelim_intro', battle:{key:'暗系班长',party:['张聃轩'],win:'ch2_prelim_intro',lose:'ch2_prelim_intro'} },
+    { label:'不说话，只是点头', next:'ch2_prelim_intro' },
+]};
+// 预选赛1-5 (每场可选战斗或跳过)
+branchPoints['ch2_prelim1'] = { sceneKey:'ch2_prelim1', choices:[
+    { label:'全力应战 → 战斗', next:'ch2_prelim1_win', battle:{key:'王烈',party:['张聃轩'],win:'ch2_prelim1_win',lose:'ch2_prelim1_lose'} },
+    { label:'速战速决', next:'ch2_prelim2' },
+]};
+branchPoints['ch2_prelim2'] = { sceneKey:'ch2_prelim2', choices:[
+    { label:'全力应战 → 战斗', next:'ch2_prelim3', battle:{key:'苏晴',party:['张聃轩'],win:'ch2_prelim3',lose:'ch2_prelim3'} },
+    { label:'速战速决', next:'ch2_prelim3' },
+]};
+branchPoints['ch2_prelim3'] = { sceneKey:'ch2_prelim3', choices:[
+    { label:'全力应战 → 战斗', next:'ch2_prelim4', battle:{key:'铁山',party:['张聃轩'],win:'ch2_prelim4',lose:'ch2_prelim4'} },
+    { label:'速战速决', next:'ch2_prelim4' },
+]};
+branchPoints['ch2_prelim4'] = { sceneKey:'ch2_prelim4', choices:[
+    { label:'全力应战 → 战斗', next:'ch2_prelim5', battle:{key:'柳如烟',party:['张聃轩'],win:'ch2_prelim5',lose:'ch2_prelim5'} },
+    { label:'速战速决', next:'ch2_prelim5' },
+]};
+branchPoints['ch2_prelim5'] = { sceneKey:'ch2_prelim5', choices:[
+    { label:'全力应战 → 战斗', next:'ch2_prelim_done', battle:{key:'韩锋',party:['张聃轩'],win:'ch2_prelim_done',lose:'ch2_prelim_done'} },
+    { label:'速战速决', next:'ch2_prelim_done' },
+]};
+// 任家熠对话
+branchPoints['ch2_ryjy_choice'] = { sceneKey:'ch2_ryjy_choice', choices:[
+    { label:'「我不需要辅佐，我需要朋友。」', affection:{'任家熠':3}, next:'ch2_ryjy_trial' },
+    { label:'「三千年……你等了这么久？」', affection:{'任家熠':2}, next:'ch2_ryjy_trial' },
+    { label:'「约定太沉重了，从头认识吧。」', affection:{'任家熠':2}, next:'ch2_ryjy_trial' },
+]};
+// 任家熠试炼
+branchPoints['ch2_ryjy_trial'] = { sceneKey:'ch2_ryjy_trial', choices:[
+    { label:'「好。」→ 战斗', affection:{'任家熠':3}, next:'ch2_ryjy_trial_win', battle:{key:'任家熠_试炼',party:['张聃轩'],win:'ch2_ryjy_trial_win',lose:'ch2_ryjy_trial_lose'} },
+    { label:'「我不需要证明什么。」', affection:{'任家熠':1}, next:'ch2_team_choice' },
+]};
+// 组队
+branchPoints['ch2_team_choice'] = { sceneKey:'ch2_team_choice', choices:[
+    { label:'和聿景鹭组队', affection:{'聿景鹭':5}, next:'ch2_team_train' },
+    { label:'和郭梓成组队', affection:{'郭梓成':5}, next:'ch2_team_train' },
+    { label:'「三个人一起！」', affection:{'聿景鹭':2,'郭梓成':2}, next:'ch2_team_train' },
+]};
+// 高梦抒坦白
+branchPoints['ch2_gms3_choice'] = { sceneKey:'ch2_gms3_choice', choices:[
+    { label:'「因为你不是他们那种人。」', affection:{'高梦抒':5}, next:'ch2_gms3_after' },
+    { label:'「告诉我这些，是准备背叛他们了吗？」', affection:{'高梦抒':3}, next:'ch2_gms3_after' },
+    { label:'（伸出手去拉她的手）', affection:{'高梦抒':4}, next:'ch2_gms3_after' },
+]};
+// 情报员战斗
+branchPoints['ch2_spy_fight'] = { sceneKey:'ch2_spy_fight', choices:[
+    { label:'「我们一人一个。」→ 战斗', next:'ch2_pre_final_train', battle:{key:'暗影情报员',party:['张聃轩'],win:'ch2_pre_final_train',lose:'ch2_pre_final_train'} },
+    { label:'「先躲起来。」→ 战斗（失去先手）', next:'ch2_pre_final_train', battle:{key:'暗影情报员',party:['张聃轩'],win:'ch2_pre_final_train',lose:'ch2_pre_final_train'} },
+]};
+// 特训（选队友切磋）
+branchPoints['ch2_pre_final_train'] = { sceneKey:'ch2_pre_final_train', choices:[
+    { label:'和聿景鹭对战 → 战斗', affection:{'聿景鹭':2}, next:'ch2_round16', battle:{key:'聿景鹭_切磋',party:['张聃轩'],win:'ch2_round16',lose:'ch2_round16'} },
+    { label:'和郭梓成对战 → 战斗', affection:{'郭梓成':2}, next:'ch2_round16', battle:{key:'郭梓成_切磋',party:['张聃轩'],win:'ch2_round16',lose:'ch2_round16'} },
+    { label:'和高梦抒对战 → 战斗', affection:{'高梦抒':2}, next:'ch2_round16', battle:{key:'高梦抒_切磋',party:['张聃轩'],win:'ch2_round16',lose:'ch2_round16'} },
+    { label:'休息保存体力', next:'ch2_round16' },
+]};
+// 十六强
+branchPoints['ch2_round16'] = { sceneKey:'ch2_round16', choices:[
+    { label:'全力以赴 → 战斗', next:'ch2_quarter', battle:{key:'火系学员',party:['张聃轩'],win:'ch2_quarter',lose:'ch2_quarter'} },
+    { label:'速战速决', next:'ch2_quarter' },
+]};
+// 八强 陆远
+branchPoints['ch2_quarter'] = { sceneKey:'ch2_quarter', choices:[
+    { label:'全力一战！→ 强制战斗', next:'ch2_quarter_win', battle:{key:'陆远',party:['张聃轩'],win:'ch2_quarter_win',lose:'ch2_quarter_win'} },
+]};
+// 最终部署
+branchPoints['ch2_final_choice'] = { sceneKey:'ch2_final_choice', choices:[
+    { label:'「大家各就各位。」', affection:{'聿景鹭':3,'郭梓成':3,'高梦抒':3,'任家熠':3}, next:'ch2_boss' },
+    { label:'「梦抒，小心。」', affection:{'高梦抒':5}, next:'ch2_boss' },
+]};
+// BOSS战
+branchPoints['ch2_boss'] = { sceneKey:'ch2_boss', choices:[
+    { label:'「来吧！」→ 决战', next:'ch2_boss_win', battle:{key:'影刃',party:['张聃轩'],win:'ch2_boss_win',lose:'ch2_boss_win'} },
+]};
+
+// ==================== SCENE FLOW ====================
+const chapterFlow = [
+    // === 第一章 ===
+    { type: 'scene', key: 'ch1_classroom_1' },
+    { type: 'scene', key: 'ch1_sky' },
+    { type: 'scene', key: 'ch1_office' },
+    { type: 'scene', key: 'ch1_underground' },
+    { type: 'scene', key: 'ch1_corridor' },
+    { type: 'scene', key: 'ch1_rooftop' },
+    { type: 'scene', key: 'ch1_rampage' },
+    { type: 'branch', key: 'ch1_choice_ylu' },
+    { type: 'scene', key: 'ch1_gms_encounter' },
+    { type: 'branch', key: 'ch1_gms_encounter' },
+    { type: 'scene', key: 'ch1_infirmary' },
+    { type: 'scene', key: 'ch1_gzc' },
+    { type: 'scene', key: 'ch1_ryjy' },
+    { type: 'scene', key: 'ch1_ending' },
+    // === 第二章：星辰学院 ===
+    { type: 'scene', key: 'ch2_gate' },
+    { type: 'branch', key: 'ch2_gate_choice' },
+    { type: 'scene', key: 'ch2_rooftop_yujinglu' },
+    { type: 'branch', key: 'ch2_rooftop_ylu_choice' },
+    { type: 'scene', key: 'ch2_ceremony' },
+    { type: 'branch', key: 'ch2_zhao_choice' },
+    { type: 'scene', key: 'ch2_dorm' },
+    { type: 'branch', key: 'ch2_chen_choice' },
+    { type: 'scene', key: 'ch2_corridor_night' },
+    { type: 'branch', key: 'ch2_gms_choice' },
+    { type: 'scene', key: 'ch2_training' },
+    { type: 'branch', key: 'ch2_gzc_choice' },
+    { type: 'scene', key: 'ch2_gzc_night_train' },
+    { type: 'branch', key: 'ch2_gzc_night_choice' },
+    { type: 'branch', key: 'ch2_linmo' },
+    { type: 'branch', key: 'ch2_yelan' },
+    { type: 'scene', key: 'ch2_dark_class' },
+    { type: 'branch', key: 'ch2_gms2_choice' },
+    { type: 'scene', key: 'ch2_cafeteria' },
+    { type: 'branch', key: 'ch2_cafeteria_choice' },
+    { type: 'scene', key: 'ch2_prelim_intro' },
+    { type: 'branch', key: 'ch2_prelim1' },
+    { type: 'branch', key: 'ch2_prelim2' },
+    { type: 'branch', key: 'ch2_prelim3' },
+    { type: 'branch', key: 'ch2_prelim4' },
+    { type: 'branch', key: 'ch2_prelim5' },
+    { type: 'scene', key: 'ch2_prelim_done' },
+    { type: 'scene', key: 'ch2_library' },
+    { type: 'branch', key: 'ch2_ryjy_choice' },
+    { type: 'branch', key: 'ch2_ryjy_trial' },
+    { type: 'scene', key: 'ch2_ryjy_stars' },
+    { type: 'branch', key: 'ch2_ryjy_stars_choice' },
+    { type: 'scene', key: 'ch2_team_choice' },
+    { type: 'scene', key: 'ch2_team_train' },
+    { type: 'scene', key: 'ch2_underground' },
+    { type: 'branch', key: 'ch2_gms3_choice' },
+    { type: 'branch', key: 'ch2_spy_fight' },
+    { type: 'branch', key: 'ch2_pre_final_train' },
+    { type: 'branch', key: 'ch2_round16' },
+    { type: 'branch', key: 'ch2_quarter' },
+    { type: 'scene', key: 'ch2_final_split' },
+    { type: 'branch', key: 'ch2_final_choice' },
+    { type: 'scene', key: 'ch2_night_before_final' },
+    { type: 'branch', key: 'ch2_night_before_choice' },
+    { type: 'branch', key: 'ch2_boss' },
+    { type: 'scene', key: 'ch2_ending' },
+];
+
+// ==================== AUTO-ASSIGN audioId ====================
+// 给所有非旁白对话分配 v001, v002, v003... 的编号
+(function assignAudioIds() {
+    let counter = 1;
+    for (const [sceneKey, dialogues] of Object.entries(scenes)) {
+        for (const d of dialogues) {
+            if (d.speaker && d.speaker !== '旁白' && d.speaker !== '同学们' && d.speaker !== '？？？') {
+                d.audioId = 'v' + String(counter).padStart(3, '0');
+                counter++;
+            }
+        }
+    }
+    console.log(`🎤 已分配 ${counter - 1} 个配音编号 (v001 - v${String(counter - 1).padStart(3, '0')})`);
+})();
+
+// ==================== GAME LOGIC ====================
+let currentFlowIndex = 0;
+let currentSceneData = null;
+let currentSceneIndex = 0;
+
+function findSceneInFlow(sceneKey) {
+    for (let i = 0; i < chapterFlow.length; i++) {
+        const item = chapterFlow[i];
+        if (item.key === sceneKey) return i;
+        if (item.type === 'scene' && item.key === sceneKey) return i;
+    }
+    // also search branches
+    for (const [key, bp] of Object.entries(branchPoints)) {
+        if (key === sceneKey) {
+            // find the branch in flow
+            for (let i = 0; i < chapterFlow.length; i++) {
+                if (chapterFlow[i].type === 'branch' && chapterFlow[i].key === key) return i;
+            }
+        }
+    }
+    return 0;
+}
+
+async function advanceDialogue() {
+    // if choices showing, don't advance
+    if (!choicesContainer.classList.contains('hidden')) return;
+
+    // current scene has more dialogues
+    if (currentSceneData && currentSceneIndex < currentSceneData.length) {
+        const dialogue = currentSceneData[currentSceneIndex];
+        dialogue.sceneId = currentSceneData._sceneId;
+        currentSceneIndex++;
+        await showDialogue(dialogue);
+        // 如果该对话有CG，播放后再继续
+        if (dialogue.cg) {
+            await showCG(dialogue.cg);
+        }
+        if (dialogue.battle) {
+            const result = await triggerBattle(dialogue.battle);
+            // Play aftermath scene if defined
+            const nextKey = dialogue.battle[result];
+            if (nextKey && scenes[nextKey]) {
+                const postScene = scenes[nextKey];
+                postScene._sceneId = nextKey;
+                for (const d of postScene) { d.sceneId = nextKey; await showDialogue(d); }
+            }
+            return;
+        }
+        return;
+    }
+
+    // move to next flow item
+    const nextItem = chapterFlow[currentFlowIndex];
+    if (!nextItem) {
+        // End of chapter
+        endChapter();
+        return;
+    }
+
+    currentFlowIndex++;
+
+    if (nextItem.type === 'scene') {
+        const sceneData = scenes[nextItem.key];
+        if (!sceneData) {
+            console.warn('Scene not found:', nextItem.key);
+            advanceDialogue();
+            return;
+        }
+        currentSceneData = sceneData;
+        currentSceneData._sceneId = nextItem.key;
+        currentSceneIndex = 0;
+        await advanceDialogue();
+    } else if (nextItem.type === 'branch') {
+        const bp = branchPoints[nextItem.key];
+        if (!bp) {
+            console.warn('Branch not found:', nextItem.key);
+            advanceDialogue();
+            return;
+        }
+        // show the scene before choices if it exists
+        if (scenes[bp.sceneKey]) {
+            const preScene = scenes[bp.sceneKey];
+            preScene._sceneId = bp.sceneKey;
+            for (let i = 0; i < preScene.length; i++) {
+                const dialogue = preScene[i];
+                dialogue.sceneId = bp.sceneKey;
+                await showDialogue(dialogue);
+                if (dialogue.cg) {
+                    await showCG(dialogue.cg);
+                }
+                if (dialogue.battle) {
+                    const result = await triggerBattle(dialogue.battle);
+                    const nextKey = dialogue.battle[result];
+                    if (nextKey && scenes[nextKey]) {
+                        const postScene = scenes[nextKey];
+                        postScene._sceneId = nextKey;
+                        for (const d of postScene) { d.sceneId = nextKey; await showDialogue(d); }
+                    }
+                }
+            }
+        }
+        showChoices(bp.choices);
+    }
+}
+
+function endChapter() {
+    // Show chapter end screen, then return to menu
+    hideBothPortraits();
+    if (cgOverlay.classList.contains('active')) dismissCG();
+    speakerName.style.display = 'none';
+    dialogueText.innerHTML = '<span style="color:#c8a86e; text-align:center; display:block; font-size:1.3rem;">第一章 完</span><br><span style="color:rgba(255,255,255,0.5); text-align:center; display:block;">感谢游玩「张聃轩的奇妙冒险」</span><br><span style="color:rgba(255,255,255,0.35); text-align:center; display:block; margin-top:8px;">点击任意位置返回主菜单</span>';
+    clickIndicator.style.display = 'none';
+
+    // click to return to menu
+    const handler = () => {
+        document.removeEventListener('click', handler);
+        backToMenu();
+    };
+    setTimeout(() => document.addEventListener('click', handler), 500);
+}
+
+// ==================== GAME FLOW CONTROL ====================
+
+function startNewGame() {
+    // Reset state
+    state.affection = { '聿景鹭': 20, '高梦抒': 15, '郭梓成': 20, '任家熠': 0 };
+    state.flags = {};
+    state.inGame = true;
+    currentFlowIndex = 0;
+    currentSceneData = null;
+    currentSceneIndex = 0;
+    initBattleSystem();
+
+    // Show game screen
+    mainMenu.classList.add('hidden');
+    gameScreen.classList.add('active');
+    modalOverlay.classList.remove('active');
+
+    // Init
+    updateAffectionHUD();
+    setBackground('classroom', true);
+    speakerName.style.display = 'block';
+    dialogueText.innerHTML = '';
+
+    // Start
+    advanceDialogue();
+}
+
+function continueGame() {
+    const saves = getSaves();
+    if (saves.length === 0) {
+        alert('没有找到存档。请开始新游戏。');
+        return;
+    }
+    // Load most recent save
+    const latest = saves.reduce((a, b) => a.timestamp > b.timestamp ? a : b);
+    loadSaveData(latest);
+}
+
+function loadSaveData(saveData) {
+    state.affection = JSON.parse(JSON.stringify(saveData.affection));
+    state.flags = JSON.parse(JSON.stringify(saveData.flags));
+    state.inGame = true;
+
+    // Find the scene in flow
+    const idx = findSceneInFlow(saveData.sceneId);
+    currentFlowIndex = idx;
+
+    const item = chapterFlow[idx];
+    if (item && item.type === 'scene') {
+        currentSceneData = scenes[item.key];
+        currentSceneData._sceneId = item.key;
+        currentSceneIndex = saveData.dialogueIndex || 0;
+    } else {
+        currentSceneData = [];
+        currentSceneIndex = 0;
+    }
+
+    // Show
+    mainMenu.classList.add('hidden');
+    gameScreen.classList.add('active');
+    modalOverlay.classList.remove('active');
+    updateAffectionHUD();
+    advanceDialogue();
+}
+
+// ==================== SAVE/LOAD MODAL ====================
+
+function openSaveLoad(mode) {
+    const saves = getSaves();
+    let html = `<h2>${mode === 'save' ? '📝 存档管理' : '📂 读取存档'}</h2>`;
+
+    // if in game and saving, find current scene title
+    let currentSceneTitle = '';
+    if (state.inGame && mode === 'save') {
+        const item = chapterFlow[Math.max(0, currentFlowIndex - 1)];
+        if (item) currentSceneTitle = item.key || '';
+    }
+
+    for (let i = 0; i < MAX_SLOTS; i++) {
+        const save = saves[i];
+        html += `<div class="save-slot">
+            <div class="slot-num">${String(i + 1).padStart(2, '0')}</div>
+            <div class="slot-info">
+                <div class="slot-label">${save ? save.sceneTitle : '———— 空 ————'}</div>
+                <div class="slot-time">${save ? save.dateStr : ''}</div>
+                ${save ? `<div class="slot-scene">好感: 聿${save.affection['聿景鹭']} 高${save.affection['高梦抒']} 郭${save.affection['郭梓成']} 任${save.affection['任家熠']}</div>` : ''}
+            </div>`;
+
+        if (mode === 'save') {
+            html += `<div class="save-actions">
+                <button onclick="saveToSlot(${i})">💾 保存</button>
+                ${save ? `<button class="danger" onclick="deleteSlot(${i})">🗑 删除</button>` : ''}
+            </div>`;
+        } else {
+            html += `<div class="save-actions">
+                ${save ? `<button onclick="loadSlot(${i})">📂 读取</button>` : ''}
+                ${save ? `<button class="danger" onclick="deleteSlot(${i})">🗑 删除</button>` : ''}
+            </div>`;
+        }
+
+        html += `</div>`;
+    }
+
+    html += `<button class="modal-close" onclick="closeModal()">关 闭</button>`;
+    modalContent.innerHTML = html;
+    modalOverlay.classList.add('active');
+}
+
+function saveToSlot(index) {
+    if (!state.inGame) {
+        alert('请先开始游戏再进行存档。');
+        return;
+    }
+    const item = chapterFlow[Math.max(0, currentFlowIndex - 1)];
+    const sceneTitle = item ? item.key : '未知场景';
+    const save = createSave(
+        sceneTitle,
+        currentSceneIndex,
+        sceneTitle
+    );
+    const saves = getSaves();
+    saves[index] = save;
+    setSaves(saves);
+    openSaveLoad('save'); // refresh
+}
+
+function loadSlot(index) {
+    const saves = getSaves();
+    const save = saves[index];
+    if (!save) {
+        alert('该存档位为空。');
+        return;
+    }
+    closeModal();
+    loadSaveData(save);
+}
+
+function deleteSlot(index) {
+    if (!confirm(`确定要删除存档 ${index + 1} 吗？此操作不可撤销。`)) return;
+    deleteSave(index);
+    openSaveLoad('save'); // refresh
+}
+
+function closeModal() {
+    modalOverlay.classList.remove('active');
+}
+
+// ==================== BACK TO MENU ====================
+function backToMenu() {
+    if (state.inGame && !confirm('确定要返回主菜单吗？未保存的进度将丢失。')) return;
+    stopSpeech();
+    hideBothPortraits();
+    if (cgOverlay.classList.contains('active')) dismissCG();
+    state.inGame = false;
+    state.typewriterTimer && clearTimeout(state.typewriterTimer);
+    state.isTyping = false;
+    gameScreen.classList.remove('active');
+    mainMenu.classList.remove('hidden');
+    modalOverlay.classList.remove('active');
+    choicesContainer.classList.add('hidden');
+    choicesContainer.innerHTML = '';
+    updateVoiceIndicator(false);
+    setBackground('title', true);
+    speakerName.style.display = 'none';
+    dialogueText.innerHTML = '';
+    clickIndicator.style.display = 'block';
+}
+
+// ==================== CLICK HANDLER ====================
+document.addEventListener('click', (e) => {
+    // ignore clicks on buttons, modals, menu
+    if (e.target.closest('button')) return;
+    if (e.target.closest('#modal-overlay')) return;
+    if (!state.inGame) return;
+    if (!choicesContainer.classList.contains('hidden')) return;
+
+    if (state.isTyping) {
+        skipTypewriter();
+    } else {
+        // stop voice before advancing
+        stopSpeech();
+        advanceDialogue();
+    }
+});
+
+// ==================== KEYBOARD ====================
+document.addEventListener('keydown', (e) => {
+    if (!state.inGame) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!choicesContainer.classList.contains('hidden')) return;
+        if (state.isTyping) {
+            skipTypewriter();
+        } else {
+            stopSpeech();
+            advanceDialogue();
+        }
+    }
+    if (e.key === 'Escape') {
+        if (modalOverlay.classList.contains('active')) {
+            closeModal();
+        } else {
+            stopSpeech();
+            backToMenu();
+        }
+    }
+});
+
+// ==================== MENU PARTICLES ====================
+(function initMenuParticles() {
+    const canvas = document.getElementById('menu-particles');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    const maxP = 60;
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    for (let i = 0; i < maxP; i++) {
+        particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.5 + 0.5,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: (Math.random() - 0.5) * 0.3,
+            alpha: Math.random() * 0.4 + 0.1,
+            pulse: Math.random() * Math.PI * 2,
+        });
+    }
+
+    function animate() {
+        if (mainMenu.classList.contains('hidden')) {
+            requestAnimationFrame(animate);
+            return;
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.pulse += 0.01;
+            if (p.x < 0) p.x = canvas.width;
+            if (p.x > canvas.width) p.x = 0;
+            if (p.y < 0) p.y = canvas.height;
+            if (p.y > canvas.height) p.y = 0;
+
+            const alpha = p.alpha + Math.sin(p.pulse) * 0.15;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(200,168,110,${Math.max(0.05, alpha)})`;
+            ctx.fill();
+        }
+        requestAnimationFrame(animate);
+    }
+    animate();
+})();
+
+// ==================== INIT ====================
+setBackground('title', true);
+updateAffectionHUD();
+updateVoiceToggleButton();
+// Ensure speechSynthesis voices are loaded (some browsers lazy-load)
+if (window.speechSynthesis) {
+    speechSynthesis.getVoices();
+    speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+console.log('🎮 张聃轩的奇妙冒险 - Galgame Engine Ready');
+console.log('📁 背景图片请放在 bg/ 文件夹中');
+console.log('🎤 预生成配音请放在 voice/ 文件夹中（可选）');
+console.log('💾 存档使用浏览器 localStorage');
+console.log('🎛 点击「声线」按钮可调整各角色语音参数');
+
+</script>
+</body>
+</html>
